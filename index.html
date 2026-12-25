@@ -46,8 +46,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#79a6ff;font-family:"C
 #panelWrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0008}
 #panel{width:min(780px,96vw);max-height:92vh;overflow:auto;padding:12px}
 #panel h2{margin:2px 0 8px;font-size:20px}
-#tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;margin-bottom:8px}
-#tabs .mcbtn{padding:5px 8px;font-size:12px;white-space:nowrap}
+#tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;margin-bottom:8px;flex:1;min-width:0}
+#tabs .mcbtn{padding:5px 6px;font-size:11px;white-space:nowrap}
 #tabs .mcbtn.on{background:#4c8a3f}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .card{background:#b5b5b5;border:2px solid;border-color:#e8e8e8 #555 #555 #e8e8e8;padding:9px}
@@ -67,7 +67,8 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:12px;background:#222;
 .small{font-size:12px;color:#444}
 /* Minecraft inventory screen */
 #selName{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);color:#fff;font-weight:700;font-size:16px;text-shadow:2px 2px 0 #000}
-.mcslot{width:min(42px,7.2vh,9.5vw);height:min(42px,7.2vh,9.5vw);cursor:pointer}
+.mcslot{width:min(38px,9.5vw);height:min(38px,9.5vw);cursor:pointer}
+@media(max-height:500px){.mcslot{width:30px;height:30px}.mcslot .ic{font-size:18px}}
 .mcslot .ic{font-size:min(24px,4.6vh)}
 .mcgrid{display:grid;grid-template-columns:repeat(9,auto);gap:3px;justify-content:start}
 .mccraft{display:grid;gap:3px}

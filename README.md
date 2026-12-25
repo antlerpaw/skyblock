@@ -9,11 +9,32 @@ your money safe when a zombie gets you.
 
 Play it here: https://antlerpaw.github.io/skyblock/
 
+Built on the PawCraft framework: https://github.com/antlerpaw/pawcraft
+The shared Minecraft-mechanics core is vendored as `pawcraft.js` in this
+repo, byte-identical with the canonical PawCraft repo and with Bedwars,
+so derived Antler & Paw games share one inventory, crafting and item
+entity implementation instead of duplicating it.
+
 Original game. The skyblock genre inspired the mechanics, but every name,
 island, item and texture here is our own. Textures are procedural pixel art
 generated in code. No AI generated graphics anywhere.
 
 ## News
+
+- 2026-12-25: Minecraft inventory, 1:1. No more preset hotbar items: you
+  start with empty hands like Minecraft survival and chop your first tree
+  with a fist. Real inventory with 9 hotbar slots, 27 main slots, 4 armor
+  slots and an offhand. Most items stack to 64, tools and armor do not
+  stack. E opens the inventory with 2x2 crafting, a placed crafting table
+  opens 3x3. Craft planks, sticks, a crafting table, torches and wooden,
+  stone and iron pickaxes. Left click moves whole stacks, right click
+  splits half or places one, shift-click moves between hotbar and main,
+  double-click gathers, clicking outside drops the held stack, Q drops
+  one item and Ctrl+Q the whole stack. Harvest, loot and broken blocks
+  drop item entities in the world that merge, despawn after 5 minutes and
+  are picked up by walking over them. Death drops your whole inventory.
+  The selected hotbar slot is your hand: it decides break power, damage
+  and which block you place. Built on the PawCraft framework, see above.
 
 - 2026-12-25: PawBlock MVP is live. Private island with tutorial objectives,
   Hub with Merchant, Banker and Market Broker, plus Farm, Forest and Mine
@@ -38,14 +59,53 @@ generated in code. No AI generated graphics anywhere.
    into their own storage, also while you are away. Storage is capped, so
    collect often and upgrade them for speed and space.
 5. Spend coins and resources on better tools and armor at the Merchant.
+   Bought gear is a real item: tools go into your inventory and only work
+   while selected in the hotbar, armor equips into your armor slot.
    Skills level up as you play and give permanent bonuses. Collections
    count what you gather yourself, not what you buy.
-6. Build on your island: select dirt, planks, cobble or logs in the hotbar
-   and place blocks. Click a placed block to pick it back up. Craft Paw
-   Planks from logs in your Bag.
+6. Build on your island: select a block in your hotbar (dirt, planks,
+   cobble, logs, crafting tables, torches) and place it. Breaking a
+   placed block drops it as an item again.
 
-Death and falling into the void cost 10% of the coins in your purse.
-Coins in the Bank are always safe, so deposit before a mining trip.
+### Inventory and crafting, like Minecraft
+
+- 9 hotbar slots, 27 main slots, 4 armor slots, 1 offhand. Empty slots
+  are really empty and the count only shows above 1.
+- Most items stack to 64. Ender pearls, eggs, snowballs and signs stack
+  to 16. Tools and armor stack to 1.
+- Left click picks up and puts down whole stacks and swaps different
+  items. Right click picks up half the stack (odd stacks leave the
+  smaller half behind) or places a single item. Shift-click moves a
+  stack between hotbar and main inventory, or equips armor. Double-click
+  gathers every stack of an item onto the cursor. Clicking outside the
+  inventory drops the held stack. On phones, the Split tap toggle acts
+  as right click.
+- E opens the inventory with a 2x2 crafting grid. A placed crafting
+  table opens 3x3 (right click it, or press F next to it). Shaped
+  recipes can slide anywhere in the grid and mirror. Recipes: 1 log =
+  4 planks, 2 planks vertical = 4 sticks, 4 planks = crafting table,
+  coal over a stick = 4 torches, 3 planks or cobble or iron on top with
+  2 sticks down the middle = pickaxe. Shift-click the output to craft
+  repeatedly. Closing the inventory returns grid items to your bag, and
+  anything that does not fit drops at your feet.
+- Drops are item entities: they bob and spin in the world, merge with
+  nearby stacks of the same item, can be picked up after 0.5 seconds
+  (2 seconds for items you threw with Q), despawn after 5 minutes, and
+  only what fits enters your inventory. Collections and skill XP count
+  on pickup, not on harvest.
+- Old saves migrate automatically: count-based inventories become real
+  stacks and old tool and armor tiers become actual items.
+
+Mechanics follow the public wiki descriptions:
+[Stack](https://minecraft.fandom.com/wiki/Stack),
+[Crafting Table](https://minecraft.fandom.com/wiki/Crafting_Table) and
+[Item (entity)](https://minecraft.fandom.com/wiki/Item_(entity)).
+
+Death drops your whole inventory where you died, like Minecraft. If you
+die away from your island or fall into the void, the items drop at your
+island spawn instead of being stranded or deleted. Death also costs 10%
+of the coins in your purse. Coins in the Bank are always safe, so
+deposit before a mining trip.
 
 ### Controls
 
@@ -53,15 +113,19 @@ Desktop:
 
 - Click the game to capture the mouse, mouse to look, WASD to move
 - Left click: break, harvest, attack, talk, collect
-- Right click: place the selected block
+- Right click: place the selected block, or use a crafting table
 - Space: jump, Shift: sprint
-- E: talk or collect, I or Tab: Bag, 1 to 9 and mouse wheel: hotbar
-- F5 or V: first person / third person camera, Esc: release cursor
+- E: inventory and 2x2 crafting, F: talk, collect or use
+- Q: drop one item, Ctrl+Q: drop the whole selected stack
+- 1 to 9 and mouse wheel: select hotbar slot
+- F5 or V: first person / third person camera, Esc: close or release cursor
 
 Phone (landscape only, portrait shows a rotate screen):
 
 - Left joystick to move, drag the right side to look
 - HIT, JUMP, USE and PLACE buttons, tap the hotbar to select
+- Inventory button opens the Minecraft inventory; Split tap acts as
+  right click for splitting stacks and placing single items
 
 ## Honest limits
 
@@ -81,8 +145,11 @@ Phone (landscape only, portrait shows a rotate screen):
 ## Development
 
 Static site, no build step. `index.html` is the game (three.js is vendored
-in `vendor/`), `logic.mjs` is the pure game logic (skills, minions, market,
-bank, saves, objectives) and `tests/logic.test.mjs` covers it:
+in `vendor/`), `pawcraft.js` is the vendored PawCraft framework core
+(canonical repo: antlerpaw/pawcraft, keep it byte-identical, check with
+`node ../pawcraft/tools/check-vendored.mjs`), `logic.mjs` is the PawBlock
+logic on top of it (items and prices, skills, minions, market, bank,
+saves, objectives) and `tests/logic.test.mjs` covers both:
 
 ```
 node --test tests/logic.test.mjs
