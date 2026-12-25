@@ -1,0 +1,288 @@
+// PawBlock pure game logic. No DOM, no three.js: everything here is unit tested.
+// Original Antler & Paw design. Mechanics inspired by the skyblock genre,
+// all names, numbers and content are our own.
+
+// ---------- items ----------
+export const ITEMS = {
+  wood:   { name: 'Oak Log',      icon: '🪵', npc: 2,  market: 3,  skill: 'foraging', xp: 6 },
+  cobble: { name: 'Cobblestone',  icon: '🪨', npc: 1,  market: 2,  skill: 'mining',   xp: 4 },
+  wheat:  { name: 'Wheat',        icon: '🌾', npc: 2,  market: 4,  skill: 'farming',  xp: 5 },
+  coal:   { name: 'Coal',         icon: '⚫', npc: 6,  market: 9,  skill: 'mining',   xp: 10 },
+  iron:   { name: 'Raw Iron',     icon: '⛓️', npc: 14, market: 21, skill: 'mining',   xp: 18 },
+  bone:   { name: 'Bone',         icon: '🦴', npc: 5,  market: 8,  skill: 'combat',   xp: 0 },
+  string: { name: 'String',       icon: '🧵', npc: 4,  market: 7,  skill: 'combat',   xp: 0 },
+  dirt:   { name: 'Dirt Block',   icon: '🟫', npc: 1,  market: 2,  skill: null,       xp: 0 },
+  planks: { name: 'Paw Planks',   icon: '🟨', npc: 1,  market: 3,  skill: null,       xp: 0 },
+};
+export const RESOURCE_IDS = Object.keys(ITEMS);
+
+// ---------- skills ----------
+export const SKILLS = ['mining', 'farming', 'foraging', 'combat'];
+export const MAX_LEVEL = 25;
+// XP needed to go from level L to L+1. Level 1 is the start.
+export const xpForNext = (level) => 40 + (level - 1) * 35 + Math.floor(Math.pow(level - 1, 1.7) * 6);
+
+export function levelForXp(totalXp) {
+  let level = 1, rest = Math.max(0, Math.floor(totalXp || 0));
+  while (level < MAX_LEVEL && rest >= xpForNext(level)) { rest -= xpForNext(level); level++; }
+  return { level, into: rest, need: level >= MAX_LEVEL ? 0 : xpForNext(level) };
+}
+
+// Returns { xp, leveledUp, level } after gaining. Pure.
+export function gainXp(currentXp, amount) {
+  const before = levelForXp(currentXp).level;
+  const xp = Math.max(0, (currentXp || 0) + Math.max(0, amount || 0));
+  const level = levelForXp(xp).level;
+  return { xp, level, leveledUp: level > before };
+}
+
+// Small permanent stat bonuses per skill level, shown in the skills panel.
+export function skillStats(skills) {
+  const lv = (s) => levelForXp(skills?.[s] || 0).level;
+  return {
+    maxHp: 100 + (lv('combat') - 1) * 4 + (lv('farming') - 1) * 2,
+    damageBonus: (lv('combat') - 1) * 1,
+    speedBonus: Math.min(0.35, (lv('foraging') - 1) * 0.02),
+    fortune: Math.min(0.5, (lv('mining') - 1) * 0.03), // chance of a bonus drop
+  };
+}
+
+// ---------- collections ----------
+export const COLLECTION_TIERS = [10, 50, 150, 400, 1000];
+export function collectionTier(count) {
+  let tier = 0;
+  for (const t of COLLECTION_TIERS) if ((count || 0) >= t) tier++;
+  const next = COLLECTION_TIERS[tier] ?? null;
+  return { tier, next, progress: next ? Math.min(1, (count || 0) / next) : 1 };
+}
+
+// ---------- tools and gear ----------
+export const TOOL_TIERS = [
+  { id: 'fist',  name: 'Bare Paw',     power: 1, damage: 3,  cost: null },
+  { id: 'wood',  name: 'Wooden Tools', power: 2, damage: 5,  cost: { coins: 30,  items: { wood: 8 } } },
+  { id: 'stone', name: 'Stone Tools',  power: 3, damage: 8,  cost: { coins: 120, items: { cobble: 24, wood: 8 } } },
+  { id: 'iron',  name: 'Iron Tools',   power: 5, damage: 13, cost: { coins: 450, items: { iron: 12, coal: 8 } } },
+  { id: 'paw',   name: 'Golden Paw Set', power: 8, damage: 20, cost: { coins: 1500, items: { iron: 24, bone: 16, string: 16 } } },
+];
+export const ARMOR_TIERS = [
+  { id: 'none',  name: 'No Armor',      defense: 0,  cost: null },
+  { id: 'leaf',  name: 'Leaf Wrap',     defense: 2,  cost: { coins: 60,  items: { wheat: 24 } } },
+  { id: 'stone', name: 'Stone Plates',  defense: 5,  cost: { coins: 260, items: { cobble: 64 } } },
+  { id: 'iron',  name: 'Iron Plates',   defense: 9,  cost: { coins: 800, items: { iron: 20, coal: 12 } } },
+];
+export const tierIndex = (list, id) => Math.max(0, list.findIndex((t) => t.id === id));
+
+export function canAfford(state, cost) {
+  if (!cost) return true;
+  if ((state.coins || 0) < (cost.coins || 0)) return false;
+  for (const [id, n] of Object.entries(cost.items || {}))
+    if ((state.inventory[id] || 0) < n) return false;
+  return true;
+}
+export function payCost(state, cost) {
+  if (!canAfford(state, cost)) return false;
+  state.coins -= cost.coins || 0;
+  for (const [id, n] of Object.entries(cost.items || {})) state.inventory[id] -= n;
+  return true;
+}
+
+// ---------- minions ----------
+// One minion per resource kind at MVP. They produce into their own storage,
+// online and offline, capped by storage. Upgrading raises speed and cap.
+export const MINION_DEFS = {
+  cobble: { name: 'Cobble Minion', item: 'cobble', baseSeconds: 20, icon: '⛏️' },
+  wood:   { name: 'Wood Minion',   item: 'wood',   baseSeconds: 26, icon: '🪓' },
+  wheat:  { name: 'Wheat Minion',  item: 'wheat',  baseSeconds: 16, icon: '🌾' },
+};
+export const MINION_MAX_TIER = 3;
+export const minionSeconds = (kind, tier) =>
+  Math.max(5, Math.round(MINION_DEFS[kind].baseSeconds * Math.pow(0.72, tier - 1)));
+export const minionCap = (tier) => [64, 160, 384][tier - 1] || 64;
+export const minionUpgradeCost = (kind, tier) => tier >= MINION_MAX_TIER ? null : {
+  coins: [0, 150, 600][tier],
+  items: { [MINION_DEFS[kind].item]: [0, 40, 128][tier] },
+};
+
+// Items a minion produces between two timestamps, respecting the storage cap.
+// Fractional progress is carried in minion.carry (seconds) so nothing is lost
+// to rounding between sessions.
+export function minionProduction(minion, fromMs, toMs) {
+  const def = MINION_DEFS[minion.kind];
+  if (!def || toMs <= fromMs) return { produced: 0, carry: minion.carry || 0, full: false };
+  const per = minionSeconds(minion.kind, minion.tier);
+  const elapsed = (toMs - fromMs) / 1000 + (minion.carry || 0);
+  const room = Math.max(0, minionCap(minion.tier) - (minion.stored || 0));
+  const possible = Math.floor(elapsed / per);
+  const produced = Math.min(possible, room);
+  // When storage fills up the clock stops: no banked production past the cap.
+  const carry = produced < possible ? 0 : elapsed - produced * per;
+  return { produced, carry, full: room - produced <= 0 };
+}
+
+// Apply elapsed time to all minions in place. Returns a summary for the
+// welcome back message: { cobble: 12, ... } only for kinds that produced.
+export function applyMinionTime(state, nowMs) {
+  const from = Number.isFinite(state.lastSeen) ? state.lastSeen : nowMs;
+  const summary = {};
+  for (const m of Object.values(state.minions)) {
+    const r = minionProduction(m, from, nowMs);
+    if (r.produced > 0) {
+      m.stored = (m.stored || 0) + r.produced;
+      summary[m.kind] = (summary[m.kind] || 0) + r.produced;
+    }
+    m.carry = r.carry;
+  }
+  state.lastSeen = nowMs;
+  return summary;
+}
+
+// ---------- market ----------
+// Deterministic prices: same for everyone at the same wall clock time, no
+// server needed. Prices swing around the base value in 4 minute buckets,
+// smoothed between buckets so they drift instead of jumping.
+export const MARKET_BUCKET_MS = 4 * 60 * 1000;
+function hash01(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10000) / 10000;
+}
+export function marketPrice(itemId, nowMs) {
+  const base = ITEMS[itemId]?.market ?? 1;
+  const bucket = Math.floor(nowMs / MARKET_BUCKET_MS);
+  const frac = (nowMs % MARKET_BUCKET_MS) / MARKET_BUCKET_MS;
+  const wave = (b) => {
+    const r = hash01(itemId + ':' + b);
+    return 0.62 + r * 0.95; // 0.62x .. 1.57x of base
+  };
+  const mult = wave(bucket) * (1 - frac) + wave(bucket + 1) * frac;
+  return Math.max(1, Math.round(base * mult * 10) / 10);
+}
+export function marketTrend(itemId, nowMs) {
+  const now = marketPrice(itemId, nowMs);
+  const later = marketPrice(itemId, nowMs + MARKET_BUCKET_MS / 2);
+  return later > now * 1.02 ? 'up' : later < now * 0.98 ? 'down' : 'flat';
+}
+// Selling pays the listed price rounded down per item, buying costs the
+// listed price rounded up plus a small spread. NPC prices never move.
+export const sellValue = (itemId, count, nowMs, where) =>
+  Math.floor((where === 'market' ? marketPrice(itemId, nowMs) : ITEMS[itemId].npc) * count);
+export const buyCost = (itemId, count, nowMs) =>
+  Math.ceil(marketPrice(itemId, nowMs) * 1.15 * count);
+
+// ---------- bank ----------
+export function bankDeposit(state, amount) {
+  const n = Math.min(Math.max(0, Math.floor(amount || 0)), state.coins || 0);
+  state.coins -= n; state.bank = (state.bank || 0) + n;
+  return n;
+}
+export function bankWithdraw(state, amount) {
+  const n = Math.min(Math.max(0, Math.floor(amount || 0)), state.bank || 0);
+  state.bank -= n; state.coins = (state.coins || 0) + n;
+  return n;
+}
+// Death costs a slice of the purse. Banked coins are safe.
+export const deathLoss = (purse) => Math.floor(Math.max(0, purse || 0) * 0.1);
+
+// ---------- tutorial objectives ----------
+export const OBJECTIVES = [
+  { id: 'wood3',   text: 'Chop 3 Oak Logs from the tree',        check: (s) => (s.collections.wood || 0) >= 3 },
+  { id: 'cobble3', text: 'Mine 3 Cobblestone from the rock',     check: (s) => (s.collections.cobble || 0) >= 3 },
+  { id: 'hub',     text: 'Step on the portal and visit the Hub', check: (s) => !!s.flags.visitedHub },
+  { id: 'sell1',   text: 'Sell something to the Merchant',       check: (s) => (s.stats.sold || 0) >= 1 },
+  { id: 'wheat5',  text: 'Harvest 5 Wheat on the Farm island',   check: (s) => (s.collections.wheat || 0) >= 5 },
+  { id: 'minion1', text: 'Collect from a minion on your island', check: (s) => (s.stats.minionCollected || 0) >= 1 },
+  { id: 'bank1',   text: 'Deposit coins in the Bank',            check: (s) => (s.stats.banked || 0) >= 1 },
+  { id: 'skill2',  text: 'Reach level 2 in any skill',           check: (s) => SKILLS.some((k) => levelForXp(s.skills[k] || 0).level >= 2) },
+  { id: 'free',    text: 'Free play: grow skills, gear and coins', check: () => false },
+];
+export function currentObjective(state) {
+  return OBJECTIVES.find((o) => !o.check(state)) || OBJECTIVES[OBJECTIVES.length - 1];
+}
+export function objectiveIndex(state) {
+  const i = OBJECTIVES.findIndex((o) => !o.check(state));
+  return i === -1 ? OBJECTIVES.length - 1 : i;
+}
+
+// ---------- save ----------
+export const SAVE_VERSION = 1;
+export function freshState(nowMs = Date.now()) {
+  return {
+    version: SAVE_VERSION,
+    coins: 25,
+    bank: 0,
+    inventory: { dirt: 8 },
+    collections: {},
+    skills: { mining: 0, farming: 0, foraging: 0, combat: 0 },
+    tools: 'fist',
+    armor: 'none',
+    minions: {
+      cobble: { kind: 'cobble', tier: 1, stored: 0, carry: 0 },
+      wood:   { kind: 'wood',   tier: 1, stored: 0, carry: 0 },
+      wheat:  { kind: 'wheat',  tier: 1, stored: 0, carry: 0 },
+    },
+    placed: [], // {x,y,z,id} blocks the player placed on the private island
+    flags: {},
+    stats: { sold: 0, minionCollected: 0, banked: 0, kills: 0, deaths: 0 },
+    lastSeen: nowMs,
+    createdAt: nowMs,
+  };
+}
+
+// Defensive merge: unknown or broken fields fall back to a fresh state, so an
+// old or hand edited save never bricks the game.
+export function sanitizeState(raw, nowMs = Date.now()) {
+  const base = freshState(nowMs);
+  if (!raw || typeof raw !== 'object') return base;
+  const num = (v, d = 0) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : d);
+  base.coins = num(raw.coins, base.coins);
+  base.bank = num(raw.bank);
+  for (const id of RESOURCE_IDS) {
+    if (raw.inventory?.[id] != null) base.inventory[id] = num(raw.inventory[id]);
+    if (raw.collections?.[id] != null) base.collections[id] = num(raw.collections[id]);
+  }
+  for (const s of SKILLS) base.skills[s] = num(raw.skills?.[s]);
+  if (TOOL_TIERS.some((t) => t.id === raw.tools)) base.tools = raw.tools;
+  if (ARMOR_TIERS.some((t) => t.id === raw.armor)) base.armor = raw.armor;
+  for (const kind of Object.keys(MINION_DEFS)) {
+    const m = raw.minions?.[kind];
+    if (!m) continue;
+    base.minions[kind].tier = Math.min(MINION_MAX_TIER, Math.max(1, num(m.tier, 1)));
+    base.minions[kind].stored = Math.min(minionCap(base.minions[kind].tier), num(m.stored));
+    base.minions[kind].carry = Number.isFinite(m.carry) ? Math.max(0, m.carry) : 0;
+  }
+  if (Array.isArray(raw.placed))
+    base.placed = raw.placed
+      .filter((b) => b && ['dirt', 'cobble', 'planks', 'wood'].includes(b.id) &&
+        [b.x, b.y, b.z].every(Number.isFinite))
+      .slice(0, 600)
+      .map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), z: Math.round(b.z), id: b.id }));
+  if (raw.flags && typeof raw.flags === 'object') base.flags = { visitedHub: !!raw.flags.visitedHub };
+  for (const k of Object.keys(base.stats)) base.stats[k] = num(raw.stats?.[k]);
+  base.lastSeen = Number.isFinite(raw.lastSeen) ? raw.lastSeen : nowMs;
+  base.createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : nowMs;
+  return base;
+}
+
+export function exportCode(state) {
+  const json = JSON.stringify(state);
+  const b64 = typeof Buffer !== 'undefined'
+    ? Buffer.from(json, 'utf8').toString('base64')
+    : btoa(unescape(encodeURIComponent(json)));
+  return 'PAWBLOCK1.' + b64;
+}
+export function importCode(code, nowMs = Date.now()) {
+  if (typeof code !== 'string') return null;
+  const trimmed = code.trim();
+  if (!trimmed.startsWith('PAWBLOCK1.')) return null;
+  try {
+    const b64 = trimmed.slice('PAWBLOCK1.'.length);
+    const json = typeof Buffer !== 'undefined'
+      ? Buffer.from(b64, 'base64').toString('utf8')
+      : decodeURIComponent(escape(atob(b64)));
+    return sanitizeState(JSON.parse(json), nowMs);
+  } catch { return null; }
+}
+
+// ---------- misc shared with the renderer ----------
+export const portraitBlocked = ({ coarse, width, height }) => !!coarse && height > width;
+export const fmt = (n) => Math.floor(n || 0).toLocaleString('en-US');
