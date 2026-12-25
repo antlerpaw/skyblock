@@ -43,9 +43,21 @@ export const ITEMS = {
   stone_pickaxe:  { name: 'Stone Pickaxe',  icon: '⛏️', npc: 30,  market: 50,  skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 8 },
   iron_pickaxe:   { name: 'Iron Pickaxe',   icon: '⛏️', npc: 120, market: 200, skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 13 },
   paw_pickaxe:    { name: 'Golden Paw Pickaxe', icon: '🐾', npc: 400, market: 650, skill: null, xp: 0, tool: true, maxStack: 1, power: 8, damage: 20 },
-  leaf_wrap:    { name: 'Leaf Wrap',    icon: '🍃', npc: 20,  market: 35,  skill: null, xp: 0, armor: true, maxStack: 1, defense: 2 },
-  stone_plates: { name: 'Stone Plates', icon: '🛡️', npc: 90,  market: 150, skill: null, xp: 0, armor: true, maxStack: 1, defense: 5 },
-  iron_plates:  { name: 'Iron Plates',  icon: '🛡️', npc: 280, market: 460, skill: null, xp: 0, armor: true, maxStack: 1, defense: 9 },
+  // Full 4 piece armor sets. armorSlot: 0 helmet, 1 chestplate,
+  // 2 leggings, 3 boots. Defense sums across every worn piece.
+  // The old chestpieces keep their ids and defense so saves carry over.
+  leaf_cap:      { name: 'Leaf Cap',      icon: '🪖', npc: 8,   market: 14,  skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 1 },
+  leaf_wrap:     { name: 'Leaf Wrap',     icon: '🍃', npc: 20,  market: 35,  skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 2 },
+  leaf_leggings: { name: 'Leaf Leggings', icon: '👖', npc: 14,  market: 24,  skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 1 },
+  leaf_boots:    { name: 'Leaf Boots',    icon: '🥾', npc: 8,   market: 14,  skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 1 },
+  stone_helm:    { name: 'Stone Helm',    icon: '🪖', npc: 45,  market: 75,  skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 2 },
+  stone_plates:  { name: 'Stone Plates',  icon: '🛡️', npc: 90,  market: 150, skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 5 },
+  stone_greaves: { name: 'Stone Greaves', icon: '👖', npc: 65,  market: 110, skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 3 },
+  stone_boots:   { name: 'Stone Boots',   icon: '🥾', npc: 40,  market: 70,  skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 2 },
+  iron_helm:     { name: 'Iron Helm',     icon: '🪖', npc: 140, market: 230, skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 4 },
+  iron_plates:   { name: 'Iron Plates',   icon: '🛡️', npc: 280, market: 460, skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 9 },
+  iron_greaves:  { name: 'Iron Greaves',  icon: '👖', npc: 200, market: 330, skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 6 },
+  iron_boots:    { name: 'Iron Boots',    icon: '🥾', npc: 120, market: 200, skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 4 },
   ender_pearl: { name: 'Ender Pearl', icon: '🔮', npc: 50, market: 80, skill: null, xp: 0, maxStack: 16 },
   egg:         { name: 'Egg',         icon: '🥚', npc: 2,  market: 4,  skill: null, xp: 0, maxStack: 16 },
   snowball:    { name: 'Snowball',    icon: '❄️', npc: 1,  market: 2,  skill: null, xp: 0, maxStack: 16 },
@@ -72,6 +84,15 @@ export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'iron_in
 export const BLOCK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].block);
 export const TOOL_ITEM_BY_TIER = { wood: 'wooden_pickaxe', stone: 'stone_pickaxe', iron: 'iron_pickaxe', paw: 'paw_pickaxe' };
 export const ARMOR_ITEM_BY_TIER = { leaf: 'leaf_wrap', stone: 'stone_plates', iron: 'iron_plates' };
+// Full sets in armor slot order: helmet, chestplate, leggings, boots.
+export const ARMOR_SETS = {
+  leaf: ['leaf_cap', 'leaf_wrap', 'leaf_leggings', 'leaf_boots'],
+  stone: ['stone_helm', 'stone_plates', 'stone_greaves', 'stone_boots'],
+  iron: ['iron_helm', 'iron_plates', 'iron_greaves', 'iron_boots'],
+};
+export const ARMOR_SLOT_NAMES = ['helmet', 'chestplate', 'leggings', 'boots'];
+export const armorSetDefense = (tierId) =>
+  (ARMOR_SETS[tierId] || []).reduce((sum, id) => sum + (ITEMS[id].defense || 0), 0);
 
 // ---------- PawCraft adapters ----------
 // Canonical PawCraft slot layout: 0-8 hotbar, 9-35 main, 36-39 armor,
@@ -136,66 +157,174 @@ export function heldStats(state) {
   return { power: 1, damage: 3, name: 'Bare Paw', id: null };
 }
 export function armorDefense(state) {
-  // Armor items are chestplates: only the chest slot protects.
-  const st = state.slots[ARMOR_START + 1];
-  return st && ITEMS[st.id]?.armor ? ITEMS[st.id].defense || 0 : 0;
+  // Defense sums across all four worn pieces. A piece in the wrong
+  // slot gives nothing (sanitize moves it back to storage on load).
+  let total = 0;
+  for (let i = 0; i < 4; i++) {
+    const st = state.slots[ARMOR_START + i];
+    if (st && ITEMS[st.id]?.armor && ITEMS[st.id].armorSlot === i)
+      total += ITEMS[st.id].defense || 0;
+  }
+  return total;
 }
+export const armorSlotOf = (stackOrId) => {
+  const id = typeof stackOrId === 'string' ? stackOrId : stackOrId?.id;
+  const def = id && ITEMS[id];
+  return def?.armor ? def.armorSlot : -1;
+};
 export const canPlaceInArmor = (stack, idx) =>
-  !!stack && !!ITEMS[stack.id]?.armor && idx === 1;
+  !!stack && armorSlotOf(stack) === idx;
+// Anywhere means storage, armor slots and offhand. PawCraft countItem
+// is storage only, so worn pieces need this wider check.
+export const hasArmorPiece = (state, id) =>
+  state.slots.some((st) => st && st.id === id);
+export const missingArmorPieces = (state, tierId) =>
+  (ARMOR_SETS[tierId] || []).filter((id) => !hasArmorPiece(state, id));
+export const ownsArmorSet = (state, tierId) =>
+  !!ARMOR_SETS[tierId] && missingArmorPieces(state, tierId).length === 0;
+// Granting a set equips each missing piece into its empty armor slot.
+// Pieces whose slot is taken go to storage, so the grant only fits when
+// storage has a free slot for each of those. Checked before paying.
+export function canGrantArmorSet(state, tierId) {
+  const needStorage = missingArmorPieces(state, tierId)
+    .filter((id) => state.slots[ARMOR_START + ITEMS[id].armorSlot]).length;
+  const free = state.slots.slice(0, ARMOR_START).filter((st) => !st).length;
+  return free >= needStorage;
+}
+export function grantArmorSet(state, tierId) {
+  if (!ARMOR_SETS[tierId] || !canGrantArmorSet(state, tierId)) return null;
+  const granted = missingArmorPieces(state, tierId);
+  for (const id of granted) {
+    const slot = ARMOR_START + ITEMS[id].armorSlot;
+    if (!state.slots[slot]) state.slots[slot] = { id, count: 1 };
+    else addItem(state, id, 1);
+  }
+  syncCounts(state);
+  return granted;
+}
 
 // ---------- crafting recipes (PawBlock content, PawCraft matching) ----------
+// Recipes may carry a collection unlock, Hypixel style: the recipe only
+// crafts once that collection reaches the tier. Basics (planks, sticks,
+// table, wooden gear, stone sword and axe) never lock, so the first
+// island loop always works. Locked recipes stay visible in the recipe
+// book, greyed out with a lock and the requirement in the tooltip.
 export const RECIPES = [
   { id: 'planks', output: { id: 'planks', count: 4 }, shapeless: ['wood'] },
   { id: 'stick', output: { id: 'stick', count: 4 }, pattern: ['P', 'P'], key: { P: 'planks' } },
   { id: 'crafting_table', output: { id: 'crafting_table', count: 1 }, pattern: ['PP', 'PP'], key: { P: 'planks' } },
-  { id: 'torch', output: { id: 'torch', count: 4 }, pattern: ['C', 'S'], key: { C: 'coal', S: 'stick' } },
+  { id: 'torch', output: { id: 'torch', count: 4 }, pattern: ['C', 'S'], key: { C: 'coal', S: 'stick' }, unlock: { collection: 'coal', tier: 1 } },
   { id: 'wooden_pickaxe', output: { id: 'wooden_pickaxe', count: 1 },
     pattern: ['PPP', ' S ', ' S '], key: { P: 'planks', S: 'stick' } },
   { id: 'stone_pickaxe', output: { id: 'stone_pickaxe', count: 1 },
-    pattern: ['CCC', ' S ', ' S '], key: { C: 'cobble', S: 'stick' } },
+    pattern: ['CCC', ' S ', ' S '], key: { C: 'cobble', S: 'stick' }, unlock: { collection: 'cobble', tier: 1 } },
   { id: 'iron_pickaxe', output: { id: 'iron_pickaxe', count: 1 },
-    pattern: ['III', ' S ', ' S '], key: { I: 'iron_ingot', S: 'stick' } },
+    pattern: ['III', ' S ', ' S '], key: { I: 'iron_ingot', S: 'stick' }, unlock: { collection: 'iron', tier: 1 } },
   { id: 'furnace', output: { id: 'furnace', count: 1 },
-    pattern: ['CCC', 'C C', 'CCC'], key: { C: 'cobble' } },
+    pattern: ['CCC', 'C C', 'CCC'], key: { C: 'cobble' }, unlock: { collection: 'cobble', tier: 1 } },
   { id: 'chest', output: { id: 'chest', count: 1 },
-    pattern: ['PPP', 'P P', 'PPP'], key: { P: 'planks' } },
+    pattern: ['PPP', 'P P', 'PPP'], key: { P: 'planks' }, unlock: { collection: 'wood', tier: 1 } },
   { id: 'bread', output: { id: 'bread', count: 1 },
-    pattern: ['WWW'], key: { W: 'wheat' } },
-  { id: 'bone_meal', output: { id: 'bone_meal', count: 3 }, shapeless: ['bone'] },
+    pattern: ['WWW'], key: { W: 'wheat' }, unlock: { collection: 'wheat', tier: 1 } },
+  { id: 'bone_meal', output: { id: 'bone_meal', count: 3 }, shapeless: ['bone'], unlock: { collection: 'bone', tier: 1 } },
   { id: 'bow', output: { id: 'bow', count: 1 },
-    pattern: [' ST', 'S T', ' ST'], key: { S: 'stick', T: 'string' } },
+    pattern: [' ST', 'S T', ' ST'], key: { S: 'stick', T: 'string' }, unlock: { collection: 'string', tier: 1 } },
   { id: 'shield', output: { id: 'shield', count: 1 },
-    pattern: ['PIP', 'PPP', ' P '], key: { P: 'planks', I: 'iron_ingot' } },
+    pattern: ['PIP', 'PPP', ' P '], key: { P: 'planks', I: 'iron_ingot' }, unlock: { collection: 'iron', tier: 1 } },
   { id: 'sign', output: { id: 'sign', count: 3 },
-    pattern: ['PPP', 'PPP', ' S '], key: { P: 'planks', S: 'stick' } },
+    pattern: ['PPP', 'PPP', ' S '], key: { P: 'planks', S: 'stick' }, unlock: { collection: 'wood', tier: 1 } },
   { id: 'wooden_sword', output: { id: 'wooden_sword', count: 1 },
     pattern: ['P', 'P', 'S'], key: { P: 'planks', S: 'stick' } },
   { id: 'stone_sword', output: { id: 'stone_sword', count: 1 },
     pattern: ['C', 'C', 'S'], key: { C: 'cobble', S: 'stick' } },
   { id: 'iron_sword', output: { id: 'iron_sword', count: 1 },
-    pattern: ['I', 'I', 'S'], key: { I: 'iron_ingot', S: 'stick' } },
+    pattern: ['I', 'I', 'S'], key: { I: 'iron_ingot', S: 'stick' }, unlock: { collection: 'iron', tier: 1 } },
   { id: 'wooden_axe', output: { id: 'wooden_axe', count: 1 },
     pattern: ['PP', 'PS', ' S'], key: { P: 'planks', S: 'stick' } },
   { id: 'stone_axe', output: { id: 'stone_axe', count: 1 },
     pattern: ['CC', 'CS', ' S'], key: { C: 'cobble', S: 'stick' } },
   { id: 'iron_axe', output: { id: 'iron_axe', count: 1 },
-    pattern: ['II', 'IS', ' S'], key: { I: 'iron_ingot', S: 'stick' } },
+    pattern: ['II', 'IS', ' S'], key: { I: 'iron_ingot', S: 'stick' }, unlock: { collection: 'iron', tier: 1 } },
+  // Armor sets: helmet, chestplate, leggings, boots in the classic
+  // shapes. Leaf is woven from wheat, stone from cobble, iron from
+  // ingots. Each set unlocks from its material collection.
+  { id: 'leaf_cap', output: { id: 'leaf_cap', count: 1 },
+    pattern: ['WWW', 'W W'], key: { W: 'wheat' }, unlock: { collection: 'wheat', tier: 1 } },
+  { id: 'leaf_wrap', output: { id: 'leaf_wrap', count: 1 },
+    pattern: ['W W', 'WWW', 'WWW'], key: { W: 'wheat' }, unlock: { collection: 'wheat', tier: 1 } },
+  { id: 'leaf_leggings', output: { id: 'leaf_leggings', count: 1 },
+    pattern: ['WWW', 'W W', 'W W'], key: { W: 'wheat' }, unlock: { collection: 'wheat', tier: 1 } },
+  { id: 'leaf_boots', output: { id: 'leaf_boots', count: 1 },
+    pattern: ['W W', 'W W'], key: { W: 'wheat' }, unlock: { collection: 'wheat', tier: 1 } },
+  { id: 'stone_helm', output: { id: 'stone_helm', count: 1 },
+    pattern: ['CCC', 'C C'], key: { C: 'cobble' }, unlock: { collection: 'cobble', tier: 2 } },
   { id: 'stone_plates', output: { id: 'stone_plates', count: 1 },
-    pattern: ['C C', 'CCC', 'CCC'], key: { C: 'cobble' } },
+    pattern: ['C C', 'CCC', 'CCC'], key: { C: 'cobble' }, unlock: { collection: 'cobble', tier: 2 } },
+  { id: 'stone_greaves', output: { id: 'stone_greaves', count: 1 },
+    pattern: ['CCC', 'C C', 'C C'], key: { C: 'cobble' }, unlock: { collection: 'cobble', tier: 2 } },
+  { id: 'stone_boots', output: { id: 'stone_boots', count: 1 },
+    pattern: ['C C', 'C C'], key: { C: 'cobble' }, unlock: { collection: 'cobble', tier: 2 } },
+  { id: 'iron_helm', output: { id: 'iron_helm', count: 1 },
+    pattern: ['III', 'I I'], key: { I: 'iron_ingot' }, unlock: { collection: 'iron', tier: 2 } },
   { id: 'iron_plates', output: { id: 'iron_plates', count: 1 },
-    pattern: ['I I', 'III', 'III'], key: { I: 'iron_ingot' } },
+    pattern: ['I I', 'III', 'III'], key: { I: 'iron_ingot' }, unlock: { collection: 'iron', tier: 2 } },
+  { id: 'iron_greaves', output: { id: 'iron_greaves', count: 1 },
+    pattern: ['III', 'I I', 'I I'], key: { I: 'iron_ingot' }, unlock: { collection: 'iron', tier: 2 } },
+  { id: 'iron_boots', output: { id: 'iron_boots', count: 1 },
+    pattern: ['I I', 'I I'], key: { I: 'iron_ingot' }, unlock: { collection: 'iron', tier: 2 } },
 ];
-export const matchRecipe = (grid, size, recipes = RECIPES) => pcMatchRecipe(grid, size, recipes);
+// Collection unlocks. collectionTier and COLLECTION_TIERS live below;
+// both are ready by the time anything calls these.
+export function recipeUnlocked(state, recipe) {
+  if (!recipe?.unlock) return true;
+  const have = state?.collections?.[recipe.unlock.collection] || 0;
+  return collectionTier(have).tier >= recipe.unlock.tier;
+}
+// Null when unlocked. Otherwise everything the UI needs to say why:
+// which collection, which tier, and how far along the player is.
+export function recipeUnlockInfo(state, recipe) {
+  if (!recipe?.unlock || recipeUnlocked(state, recipe)) return null;
+  const { collection, tier } = recipe.unlock;
+  return {
+    collection, tier,
+    collectionName: ITEMS[collection]?.name || collection,
+    have: state?.collections?.[collection] || 0,
+    need: COLLECTION_TIERS[tier - 1] ?? 0,
+  };
+}
+export const unlockedRecipes = (state, recipes = RECIPES) =>
+  recipes.filter((r) => recipeUnlocked(state, r));
+// Every recipe a collection tier rewards, for the skills panel and the
+// tier up toast. Sorted by tier, then recipe order.
+export function collectionRewards(collectionId, state = null) {
+  return RECIPES
+    .filter((r) => r.unlock?.collection === collectionId)
+    .map((r) => ({
+      recipeId: r.id, outputId: r.output.id, tier: r.unlock.tier,
+      need: COLLECTION_TIERS[r.unlock.tier - 1] ?? 0,
+      unlocked: state ? recipeUnlocked(state, r) : null,
+    }))
+    .sort((a, b) => a.tier - b.tier);
+}
+// Without a state this is the raw PawCraft shape match. With a state,
+// locked recipes do not match, so the output slot stays empty for them.
+export const matchRecipe = (grid, size, recipes = RECIPES, state = null) =>
+  pcMatchRecipe(grid, size, state ? unlockedRecipes(state, recipes) : recipes);
 export const craftFromGrid = (grid, size, recipes = RECIPES) => pcCraftFromGrid(grid, size, recipes);
 // Take the crafting output onto the cursor. Shift click crafts the
 // maximum the grid allows, up to one full output stack (Minecraft).
+// Locked recipes never craft, even laid out by hand in the grid.
 export function takeCraftOutput(state, grid, size, cursor, { shift = false } = {}) {
-  const r = pcTakeCraftOutput(state, grid, size, RECIPES,
+  const r = pcTakeCraftOutput(state, grid, size, unlockedRecipes(state),
     { shift, cursor, defs: ITEMS });
   syncCounts(state);
   return r;
 }
 export function fillRecipeGrid(state, grid, size, recipe, opts = {}) {
+  const info = recipeUnlockInfo(state, recipe);
+  if (info)
+    return { filled: 0, sets: 0, missing: {}, layout: pcRecipeLayout(recipe, size),
+      locked: true, unlock: info };
   const r = pcFillRecipeGrid(state, grid, size, recipe, { ...opts, defs: ITEMS });
   syncCounts(state);
   return r;
@@ -286,14 +415,32 @@ export function gainXp(currentXp, amount) {
   return { xp, level, leveledUp: level > before };
 }
 
+// Fortune is separate per skill, Hypixel style: Mining Fortune only
+// helps mined drops, Farming Fortune crops, Foraging Fortune logs and
+// Combat Fortune mob loot. Each is the chance of one bonus drop.
+export function fortuneForSkill(skills, skill) {
+  const level = levelForXp(skills?.[skill] || 0).level;
+  if (skill === 'combat') return Math.min(0.4, (level - 1) * 0.02);
+  if (skill === 'mining' || skill === 'farming' || skill === 'foraging')
+    return Math.min(0.5, (level - 1) * 0.03);
+  return 0;
+}
+
 // Small permanent stat bonuses per skill level, shown in the skills panel.
 export function skillStats(skills) {
   const lv = (s) => levelForXp(skills?.[s] || 0).level;
+  const fortunes = {
+    mining: fortuneForSkill(skills, 'mining'),
+    farming: fortuneForSkill(skills, 'farming'),
+    foraging: fortuneForSkill(skills, 'foraging'),
+    combat: fortuneForSkill(skills, 'combat'),
+  };
   return {
     maxHp: 100 + (lv('combat') - 1) * 4 + (lv('farming') - 1) * 2,
     damageBonus: (lv('combat') - 1) * 1,
     speedBonus: Math.min(0.35, (lv('foraging') - 1) * 0.02),
-    fortune: Math.min(0.5, (lv('mining') - 1) * 0.03), // chance of a bonus drop
+    fortunes,
+    fortune: fortunes.mining, // legacy alias: mining fortune
   };
 }
 
@@ -314,11 +461,13 @@ export const TOOL_TIERS = [
   { id: 'iron',  name: 'Iron Tools',   power: 5, damage: 13, cost: { coins: 450, items: { iron: 12, coal: 8 } } },
   { id: 'paw',   name: 'Golden Paw Set', power: 8, damage: 20, cost: { coins: 1500, items: { iron: 24, bone: 16, string: 16 } } },
 ];
+// Merchant armor tiers sell the full 4 piece set. Defense is the set
+// total, summed across helmet, chestplate, leggings and boots.
 export const ARMOR_TIERS = [
-  { id: 'none',  name: 'No Armor',      defense: 0,  cost: null },
-  { id: 'leaf',  name: 'Leaf Wrap',     defense: 2,  cost: { coins: 60,  items: { wheat: 24 } } },
-  { id: 'stone', name: 'Stone Plates',  defense: 5,  cost: { coins: 260, items: { cobble: 64 } } },
-  { id: 'iron',  name: 'Iron Plates',   defense: 9,  cost: { coins: 800, items: { iron: 20, coal: 12 } } },
+  { id: 'none',  name: 'No Armor',        defense: 0,                    pieces: [],               cost: null },
+  { id: 'leaf',  name: 'Leaf Armor Set',  defense: armorSetDefense('leaf'),  pieces: ARMOR_SETS.leaf,  cost: { coins: 60,  items: { wheat: 24 } } },
+  { id: 'stone', name: 'Stone Armor Set', defense: armorSetDefense('stone'), pieces: ARMOR_SETS.stone, cost: { coins: 260, items: { cobble: 64 } } },
+  { id: 'iron',  name: 'Iron Armor Set',  defense: armorSetDefense('iron'),  pieces: ARMOR_SETS.iron,  cost: { coins: 800, items: { iron: 20, coal: 12 } } },
 ];
 export const tierIndex = (list, id) => Math.max(0, list.findIndex((t) => t.id === id));
 
@@ -432,6 +581,16 @@ export function bankWithdraw(state, amount) {
 }
 // Death costs a slice of the purse. Banked coins are safe.
 export const deathLoss = (purse) => Math.floor(Math.max(0, purse || 0) * 0.1);
+// Skyblock death: you keep your whole inventory, armor, offhand,
+// crafting grid and cursor. Only 10% of the purse is lost. Returns
+// the coins lost.
+export function applyDeath(state) {
+  const loss = deathLoss(state.coins);
+  state.coins = Math.max(0, (state.coins || 0) - loss);
+  state.stats = state.stats || {};
+  state.stats.deaths = (state.stats.deaths || 0) + 1;
+  return loss;
+}
 
 // ---------- tutorial objectives ----------
 export const OBJECTIVES = [

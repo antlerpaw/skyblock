@@ -73,6 +73,8 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:12px;background:#222;
 .invbook{display:none;flex-wrap:wrap;max-width:210px;margin-top:4px}
 .invbook.open{display:flex}
 .invbook .mcslot.cant{background:#9a5a5a;opacity:.8}
+.invbook .mcslot.locked{background:#6b6b6b;opacity:.55;filter:grayscale(1)}
+.invbook .mcslot.locked::after{content:"🔒";position:absolute;right:0;bottom:0;font-size:11px;line-height:1}
 #invTip{position:fixed;z-index:61;display:none;background:#100010e8;border:2px solid #5000ff;color:#fff;padding:5px 8px;font-size:13px;pointer-events:none}
 #invTip b{color:#ffff55}
 .slot .ghost{opacity:.35;filter:grayscale(.6)}
@@ -196,17 +198,19 @@ import {
   ITEMS, RESOURCE_IDS, SKILLS, TOOL_TIERS, ARMOR_TIERS, MINION_DEFS,
   levelForXp, gainXp, skillStats, collectionTier, tierIndex, canAfford, payCost,
   minionSeconds, minionCap, minionUpgradeCost, applyMinionTime,
-  marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, deathLoss,
+  marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, applyDeath,
   OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
   exportCode, importCode, portraitBlocked, fmt,
   addItem, removeItem, countItem, canFit, clickSlot, shiftClick, gatherStack,
   matchRecipe, takeCraftOutput, returnGridItems, heldStats, armorDefense,
   RECIPES, fillRecipeGrid, availableRecipeSets, recipeLayout, moveStackToGrid,
   dragDistribute, swapSlots, swapWithOffhand, swapHands, canPlaceInArmor,
+  recipeUnlocked, recipeUnlockInfo, collectionRewards, ARMOR_SLOT_NAMES,
+  ownsArmorSet, missingArmorPieces, canGrantArmorSet, grantArmorSet,
   tickFurnace, SMELT_SECONDS,
   hasItemAnywhere, maxStack, createItemEntity, tickItemEntities,
   pickupItemEntities, ARMOR_START, OFFHAND_SLOT,
-  TOOL_ITEM_BY_TIER, ARMOR_ITEM_BY_TIER, syncCounts,
+  TOOL_ITEM_BY_TIER, syncCounts,
 } from './logic.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -618,7 +622,13 @@ function creditGather(itemId, count, { collection = true, xp = true } = {}) {
     const before = collectionTier(state.collections[itemId] || 0).tier;
     state.collections[itemId] = (state.collections[itemId] || 0) + count;
     const after = collectionTier(state.collections[itemId]).tier;
-    if (after > before) { toast(`📚 ${ITEMS[itemId].name} collection tier ${after}!`, 'gold'); sfx.level(); }
+    if (after > before) {
+      const unlocked = collectionRewards(itemId).filter((r) => r.tier === after)
+        .map((r) => ITEMS[r.outputId].name);
+      toast(`📚 ${ITEMS[itemId].name} collection tier ${after}!` +
+        (unlocked.length ? ` Recipe unlocked: ${unlocked.join(', ')}` : ''), 'gold');
+      sfx.level();
+    }
   }
   const def = ITEMS[itemId];
   if (xp && def.skill && def.xp) gainSkill(def.skill, def.xp * count);
@@ -741,28 +751,14 @@ function teleport(zoneId) {
   save(); refreshHud(); checkObjectiveToast(prev);
 }
 function die(reason) {
-  const loss = deathLoss(state.coins);
-  state.coins -= loss; state.stats.deaths++;
-  // Minecraft death: your whole inventory drops where you died. If that is
-  // not your island (or you fell into the void), the items drop at your
-  // island spawn instead of being stranded or deleted.
-  const onIsland = player.zone === 'private' && player.pos.y > -2;
-  const dx = onIsland ? player.pos.x : 0, dz = onIsland ? player.pos.z : 3.4;
-  const stacks = state.slots.filter(Boolean);
-  for (const st of craftGrid) if (st) stacks.push(st);
-  if (cursorStack) stacks.push(cursorStack);
-  craftGrid.fill(null); cursorStack = null;
+  // Skyblock death: you keep your whole inventory, armor and offhand.
+  // Only 10% of the purse is lost, banked coins are safe. Closing an
+  // open panel first returns the crafting grid and cursor to the bag.
   if (panelTab) closePanel();
-  state.slots = state.slots.map(() => null);
-  syncCounts(state);
-  for (const st of stacks)
-    spawnDrop(st.id, st.count, dx + (rnd() - .5) * 1.6, 0.6, dz + (rnd() - .5) * 1.6, { vy: 1.2 });
-  if (stacks.length)
-    toast(onIsland ? '💀 Your inventory dropped where you died. Go pick it up!'
-      : '💀 Your inventory dropped at your island spawn. Go pick it up!', 'gold');
+  const loss = applyDeath(state);
   hp = skillStats(state.skills).maxHp;
   player.pos.set(0, 0, 2.2); player.yaw = 0; player.velY = 0; player.zone = 'private'; portalCd = 2;
-  toast(`💀 ${reason} Lost ${loss} purse coins. Bank coins are safe.`, 'gold');
+  toast(`💀 ${reason} You keep your inventory. Lost ${loss} purse coins (10%). Bank coins are safe.`, 'gold');
   sfx.hurt(); save(); refreshHud();
 }
 
@@ -790,7 +786,9 @@ function hitAction() {
     n.group.position.x = n.x + (rnd() - .5) * .12;
     setTimeout(() => { n.group.position.x = n.x; }, 70);
     if (n.hp > 0) return;
-    let drops = 1 + (rnd() < skillStats(state.skills).fortune ? 1 : 0);
+    const nodeSkill = ITEMS[n.kind].skill;
+    const fortune = nodeSkill ? skillStats(state.skills).fortunes[nodeSkill] || 0 : 0;
+    let drops = 1 + (rnd() < fortune ? 1 : 0);
     if (n.kind === 'wood') drops += 1;
     if (n.kind === 'wheat') drops += rnd() < 0.5 ? 1 : 0;
     spawnDrop(n.kind, drops, n.x, 0.7, n.z, { collection: true, xp: true });
@@ -808,7 +806,7 @@ function hitAction() {
     if (m.hp <= 0) {
       const loot = m.kind === 'zombie' ? 'bone' : 'string';
       const coins = 3 + Math.floor(rnd() * 7);
-      spawnDrop(loot, 1 + (rnd() < 0.4 ? 1 : 0),
+      spawnDrop(loot, 1 + (rnd() < Math.min(0.9, 0.4 + skillStats(state.skills).fortunes.combat) ? 1 : 0),
         m.group.position.x, 0.7, m.group.position.z, { collection: true, xp: false });
       state.coins += coins; state.stats.kills++;
       gainSkill('combat', m.kind === 'zombie' ? 14 : 11);
@@ -958,7 +956,9 @@ function renderPanel() {
   let body = '';
   if (panelTab === 'inventory') {
     const held = heldStats(state);
-    const recipe = matchRecipe(compactGrid(), craftSize);
+    const rawRecipe = matchRecipe(compactGrid(), craftSize);
+    const recipe = rawRecipe && recipeUnlocked(state, rawRecipe) ? rawRecipe : null;
+    const lockedInfo = rawRecipe ? recipeUnlockInfo(state, rawRecipe) : null;
     const out = recipe ? { id: recipe.output.id, count: recipe.output.count } : null;
     const slot = (st, zone, i, title, ghostId) =>
       slotHTML(st, { attrs: `data-inv="${zone}" data-i="${i}"`, title: title || '', ghostId })
@@ -967,9 +967,13 @@ function renderPanel() {
     const book = bookOpen ? `<div class="invbook open">
       <input id="bookSearch" placeholder="Search..." style="width:100%;margin-bottom:4px">
       ${RECIPES.filter((r) => recipeLayout(r, craftSize)).map((r) => {
-        const sets = availableRecipeSets(state, r);
-        return slotHTML(r.output, { attrs: `data-book="${r.id}"` })
-          .replace('class="slot', `class="slot mcslot${sets ? '' : ' cant'}`);
+        const info = recipeUnlockInfo(state, r);
+        const sets = info ? 0 : availableRecipeSets(state, r);
+        const title = info
+          ? `Locked: ${ITEMS[r.output.id].name} needs ${info.collectionName} collection tier ${info.tier} (${info.have}/${info.need})`
+          : ITEMS[r.output.id].name;
+        return slotHTML(r.output, { attrs: `data-book="${r.id}" title="${title}"` })
+          .replace('class="slot', `class="slot mcslot${info ? ' locked' : sets ? '' : ' cant'}`);
       }).join('')}</div>` : '';
     body = `${craftSize === 3 ? '<h2>Crafting</h2>' : ''}
       <div class="invtop">
@@ -1000,7 +1004,7 @@ function renderPanel() {
         slotHTML(st, { selected: i === state.selected, attrs: `data-inv="inv" data-i="${i}"` })
           .replace('class="slot', 'class="slot mcslot')).join('')}</div>
       <p class="row" style="margin:6px 0 0"><span class="small">🪙 ${fmt(state.coins)} · 🏦 ${fmt(state.bank)} ·
-      ${held.name} · defense ${armorDefense(state)}</span>
+      ${held.name} · defense ${armorDefense(state)}${lockedInfo ? ` · 🔒 ${ITEMS[rawRecipe.output.id].name} needs ${lockedInfo.collectionName} collection tier ${lockedInfo.tier} (${lockedInfo.have}/${lockedInfo.need})` : ''}</span>
       <button class="mcbtn ${splitMode ? 'green' : ''}" data-act="split-mode">✂ Split tap: ${splitMode ? 'ON' : 'OFF'}</button></p>`;
   } else if (panelTab === 'furnace') {
     const f = state.furnace;
@@ -1025,7 +1029,8 @@ function renderPanel() {
   } else if (panelTab === 'skills') {
     const stats = skillStats(state.skills);
     body = `<h2>⭐ Skills and Collections</h2>
-      <p class="small">Max HP ${stats.maxHp} · damage bonus +${stats.damageBonus} · speed +${Math.round(stats.speedBonus * 100)}% · fortune ${Math.round(stats.fortune * 100)}% bonus drop chance</p>
+      <p class="small">Max HP ${stats.maxHp} · damage bonus +${stats.damageBonus} · speed +${Math.round(stats.speedBonus * 100)}%<br>
+      Fortune (bonus drop chance, per skill): ⛏️ mining ${Math.round(stats.fortunes.mining * 100)}% · 🌾 farming ${Math.round(stats.fortunes.farming * 100)}% · 🪓 foraging ${Math.round(stats.fortunes.foraging * 100)}% · ⚔️ combat ${Math.round(stats.fortunes.combat * 100)}%</p>
       <div class="grid">${SKILLS.map((s) => {
         const l = levelForXp(state.skills[s]);
         return `<div class="card"><h4>${{ mining: '⛏️', farming: '🌾', foraging: '🪓', combat: '⚔️' }[s]} ${s[0].toUpperCase() + s.slice(1)} <b>Lv ${l.level}</b></h4>
@@ -1035,9 +1040,12 @@ function renderPanel() {
       <h3>Collections (gathered, not bought)</h3>
       <div class="grid">${RESOURCE_IDS.filter((id) => ITEMS[id].skill).map((id) => {
         const c = state.collections[id] || 0, t = collectionTier(c);
+        const rewards = collectionRewards(id, state);
         return `<div class="card"><h4>${ITEMS[id].icon} ${ITEMS[id].name}</h4>
           <p>${fmt(c)} collected · tier ${t.tier}${t.next ? ` · next at ${t.next}` : ' · MAX'}</p>
-          <div class="bar"><i style="transform:scaleX(${t.progress})"></i></div></div>`;
+          <div class="bar"><i style="transform:scaleX(${t.progress})"></i></div>
+          ${rewards.length ? `<p class="small">Recipes: ${rewards.map((r) =>
+            `${r.unlocked ? '✔' : '🔒'} ${ITEMS[r.outputId].name} (tier ${r.tier})`).join(', ')}</p>` : ''}</div>`;
       }).join('')}</div>`;
   } else if (panelTab === 'minions') {
     applyMinionTime(state, now);
@@ -1056,7 +1064,7 @@ function renderPanel() {
     const ti = Math.max(0, ...TOOL_TIERS.map((t, i) =>
       TOOL_ITEM_BY_TIER[t.id] && hasItemAnywhere(state, TOOL_ITEM_BY_TIER[t.id]) ? i : 0));
     const ai = Math.max(0, ...ARMOR_TIERS.map((t, i) =>
-      ARMOR_ITEM_BY_TIER[t.id] && hasItemAnywhere(state, ARMOR_ITEM_BY_TIER[t.id]) ? i : 0));
+      t.pieces.length && ownsArmorSet(state, t.id) ? i : 0));
     body = `<h2>🛒 Merchant</h2><p class="small">Fixed NPC prices. The Market Broker sometimes pays more, sometimes less.</p>
       <table><tr><th>Item</th><th>You have</th><th>Sell price</th><th></th></tr>
       ${RESOURCE_IDS.map((id) => `<tr><td>${ITEMS[id].icon} ${ITEMS[id].name}</td><td>${state.inventory[id] || 0}</td>
@@ -1069,8 +1077,10 @@ function renderPanel() {
         <p>Break power ${t.power} · damage ${t.damage}. Goes into your inventory as a real item: hold it in the hotbar to use it.</p>
         ${i + 1 <= ti ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-tool" data-id="${t.id}" ${i + 1 === ti + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
       ${ARMOR_TIERS.slice(1).map((t, i) => `<div class="card"><h4>🛡️ ${t.name}</h4>
-        <p>Defense ${t.defense} (less mob damage). Equips into your armor slot.</p>
-        ${i + 1 <= ai ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-armor" data-id="${t.id}" ${i + 1 === ai + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
+        <p>Full 4 piece set: ${t.pieces.map((id) => ITEMS[id].name).join(', ')}.
+        Defense ${t.defense} total, summed across all worn pieces (less mob damage).
+        Missing pieces equip into their armor slots.</p>
+        ${ownsArmorSet(state, t.id) ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-armor" data-id="${t.id}" ${i + 1 <= ai + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy set${missingArmorPieces(state, t.id).length < 4 ? ` (${missingArmorPieces(state, t.id).length} missing pieces)` : ''}: ${costText(t.cost)}</button>`}</div>`).join('')}
       </div>`;
   } else if (panelTab === 'market') {
     body = `<h2>📈 Market</h2><p class="small">Prices drift every few minutes, same clock for everyone, no server needed.
@@ -1118,7 +1128,7 @@ function renderPanel() {
       tap hotbar to select · Inventory button opens the Minecraft inventory, Split tap acts as right click</p>
       <p class="small">Inventory works like Minecraft: 9 hotbar + 27 main slots, 4 armor slots and an offhand.
       Most items stack to 64, tools and armor do not stack. Drops are items in the world: walk over them to pick
-      them up. Death drops your whole inventory where you died (or at your island spawn if you died away from home).</p>
+      them up. Death keeps your whole inventory and armor, skyblock style: only 10% of your purse coins are lost.</p>
       <p class="small">Zones: Private Island (tree, rock, minions, building), Hub (Merchant, Banker, Market Broker, portals),
       Farm (wheat), Forest (trees, spiders), Mine (cobble, coal, iron, zombies). Iron needs a Stone Pickaxe in hand, coal needs a Wooden Pickaxe.
       Death and falling into the void cost 10% of purse coins. Banked coins are safe.</p>
@@ -1171,11 +1181,11 @@ $('panel').addEventListener('click', (e) => {
     }
   } else if (act === 'buy-armor') {
     const t = ARMOR_TIERS.find((x) => x.id === id);
-    const itemId = ARMOR_ITEM_BY_TIER[id];
-    if (t && itemId && state.slots[ARMOR_START + 1]) toast('🛡️ Armor slot occupied. Take the old armor off in your inventory first. Nothing charged.');
-    else if (t && itemId && payCost(state, t.cost)) {
-      state.slots[ARMOR_START + 1] = { id: itemId, count: 1 };
-      toast(`🛡️ ${ITEMS[itemId].name} equipped! Defense ${t.defense}.`, 'gold'); sfx.level();
+    if (t && ownsArmorSet(state, id)) toast('🛡️ You already own that full set.');
+    else if (t && !canGrantArmorSet(state, id)) toast('🎒 Inventory full. Nothing charged.');
+    else if (t && payCost(state, t.cost)) {
+      const granted = grantArmorSet(state, id) || [];
+      toast(`🛡️ ${t.name}: ${granted.map((pid) => ITEMS[pid].name).join(', ')} equipped or bagged. Defense now ${armorDefense(state)}.`, 'gold'); sfx.level();
     }
   } else if (act === 'deposit') {
     const n = bankDeposit(state, btn.dataset.n === 'all' ? state.coins : +btn.dataset.n);
@@ -1235,7 +1245,8 @@ $('panel').addEventListener('pointerover', (e) => {
   if (!tip) return;
   const st = hoverInv ? stackAt(hoverInv.zone, hoverInv.i) : null;
   if (!st) { tip.style.display = 'none'; return; }
-  tip.innerHTML = `<b>${ITEMS[st.id].name}</b>${st.count > 1 ? ' x' + st.count : ''}`;
+  tip.innerHTML = `<b>${ITEMS[st.id].name}</b>${st.count > 1 ? ' x' + st.count : ''}` +
+    (ITEMS[st.id].armor ? `<br>Defense +${ITEMS[st.id].defense} · ${ARMOR_SLOT_NAMES[ITEMS[st.id].armorSlot]}` : '');
   tip.style.display = 'block';
   tip.style.left = Math.min(innerWidth - 220, e.clientX + 14) + 'px';
   tip.style.top = (e.clientY + 16) + 'px';
@@ -1293,10 +1304,12 @@ function handleSlotClick(zone, i, button, e) {
     if (zone === 'inv') {
       const st = state.slots[i];
       if (st && ITEMS[st.id].armor) {
-        const worn = state.slots[ARMOR_START + 1];
-        state.slots[ARMOR_START + 1] = st;
-        state.slots[i] = worn && ITEMS[worn.id].armor ? worn : null;
-        if (worn && !ITEMS[worn.id].armor) addItem(state, worn.id, worn.count);
+        const slotIdx = ARMOR_START + ITEMS[st.id].armorSlot;
+        const worn = state.slots[slotIdx];
+        state.slots[slotIdx] = st;
+        state.slots[i] = worn && ITEMS[worn.id].armor &&
+          ITEMS[worn.id].armorSlot === ITEMS[st.id].armorSlot ? worn : null;
+        if (worn && state.slots[i] !== worn) addItem(state, worn.id, worn.count);
         syncCounts(state);
       } else if (st && st.id === 'shield' && !state.slots[OFFHAND_SLOT]) {
         state.slots[OFFHAND_SLOT] = st; state.slots[i] = null; syncCounts(state);
@@ -1329,7 +1342,7 @@ function handleSlotClick(zone, i, button, e) {
       writeGrid(g);
     } else if (zone === 'armor') {
       if (cursorStack && !canPlaceInArmor(cursorStack, i)) {
-        toast('🛡️ Only a chestplate goes in the chest slot.'); return;
+        toast(`🛡️ Only ${ARMOR_SLOT_NAMES[i]} armor goes in that slot.`); return;
       }
       cursorStack = clickSlot(state, ARMOR_START + i, button, cursorStack);
     } else if (zone === 'offhand') {
@@ -1348,6 +1361,7 @@ $('panel').addEventListener('pointerdown', (e) => {
       const g = compactGrid();
       const r = fillRecipeGrid(state, g, craftSize, recipe, { all: e.shiftKey });
       writeGrid(g);
+      if (r.locked) toast(`🔒 ${ITEMS[recipe.output.id].name} is locked. Needs ${r.unlock.collectionName} collection tier ${r.unlock.tier} (${r.unlock.have}/${r.unlock.need} collected).`, 'gold');
       craftGhost = r.filled ? null : r.layout;
       save(); renderPanel(); renderCursor(); refreshHud();
     }

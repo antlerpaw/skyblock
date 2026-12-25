@@ -4,7 +4,10 @@ import {
   levelForXp, gainXp, xpForNext, skillStats, collectionTier,
   minionProduction, minionCap, minionSeconds, applyMinionTime,
   marketPrice, marketTrend, sellValue, buyCost, ITEMS,
-  bankDeposit, bankWithdraw, deathLoss,
+  bankDeposit, bankWithdraw, deathLoss, applyDeath, fortuneForSkill,
+  ARMOR_SETS, ARMOR_TIERS, armorSetDefense, canPlaceInArmor, RECIPES,
+  recipeUnlocked, recipeUnlockInfo, collectionRewards, fillRecipeGrid,
+  ownsArmorSet, missingArmorPieces, canGrantArmorSet, grantArmorSet,
   freshState, sanitizeState, exportCode, importCode,
   currentObjective, canAfford, payCost, portraitBlocked,
   maxStack, addItem, removeItem, countItem, canFit, clickSlot, shiftClick,
@@ -410,13 +413,13 @@ test('wiki audit: furnace smelts raw iron to ingots, iron tools need ingots', as
   assert.equal(logic.matchRecipe(gridOf(3, rawPick), 3), null); // raw iron does not craft
 });
 
-test('wiki audit: armor chest only, shift craft capped, recipe book fill', async () => {
+test('wiki audit: armor slot matching, shift craft capped, recipe book fill', async () => {
   const logic = await import('../logic.mjs');
   const s = logic.freshState(0);
   s.slots[36] = { id: 'iron_plates', count: 1 }; // helmet slot: no defense
   s.slots[37] = { id: 'stone_plates', count: 1 };
   s.slots[38] = { id: 'iron_plates', count: 1 };
-  assert.equal(logic.armorDefense(s), 5); // chest only, no 4x stacking
+  assert.equal(logic.armorDefense(s), 5); // wrong slots give nothing, no 4x stacking
   const clean = logic.sanitizeState(JSON.parse(JSON.stringify(s)), 0);
   assert.equal(clean.slots[36], null);
   assert.equal(clean.slots[38], null);
@@ -437,4 +440,165 @@ test('wiki audit: armor chest only, shift craft capped, recipe book fill', async
   logic.addItem(s3, 'planks', 6);
   f = logic.fillRecipeGrid(s3, g3, 2, stick, { all: true });
   assert.equal(f.filled, 3);
+});
+
+test('skyblock death: inventory, armor and grid kept, 10% purse lost', () => {
+  const s = freshState(0);
+  s.coins = 95; s.bank = 500;
+  addItem(s, 'iron', 12);
+  s.slots[ARMOR_START] = { id: 'stone_helm', count: 1 };
+  s.slots[ARMOR_START + 1] = { id: 'stone_plates', count: 1 };
+  s.slots[OFFHAND_SLOT] = { id: 'shield', count: 1 };
+  s.craftGrid[0] = { id: 'wood', count: 3 };
+  s.cursorStack = { id: 'torch', count: 4 };
+  const slotsBefore = JSON.parse(JSON.stringify(s.slots));
+  assert.equal(applyDeath(s), 9); // floor(95 * 0.1)
+  assert.equal(s.coins, 86);
+  assert.equal(s.bank, 500); // banked coins safe
+  assert.equal(s.stats.deaths, 1);
+  assert.deepEqual(s.slots, slotsBefore); // nothing dropped or cleared
+  assert.equal(countItem(s, 'iron'), 12);
+  assert.deepEqual(s.craftGrid[0], { id: 'wood', count: 3 });
+  assert.deepEqual(s.cursorStack, { id: 'torch', count: 4 });
+  assert.equal(armorDefense(s), 7);
+  // dying broke loses nothing and still keeps the bag
+  s.coins = 0;
+  assert.equal(applyDeath(s), 0);
+  assert.deepEqual(s.slots, slotsBefore);
+});
+
+test('armor sets: four pieces each, recipes craft them, defense sums', () => {
+  for (const [tier, pieces] of Object.entries(ARMOR_SETS)) {
+    assert.equal(pieces.length, 4, tier);
+    pieces.forEach((id, slot) => {
+      assert.equal(ITEMS[id].armorSlot, slot, id);
+      assert.equal(canPlaceInArmor({ id, count: 1 }, slot), true, id);
+      assert.equal(canPlaceInArmor({ id, count: 1 }, (slot + 1) % 4), false, id);
+      assert.ok(RECIPES.some((r) => r.id === id && r.output.id === id), `recipe ${id}`);
+    });
+    assert.equal(armorSetDefense(tier),
+      pieces.reduce((sum, id) => sum + ITEMS[id].defense, 0));
+    const tierDef = ARMOR_TIERS.find((t) => t.id === tier);
+    assert.equal(tierDef.defense, armorSetDefense(tier));
+    assert.deepEqual(tierDef.pieces, pieces);
+  }
+  assert.equal(armorSetDefense('leaf'), 5);
+  assert.equal(armorSetDefense('stone'), 12);
+  assert.equal(armorSetDefense('iron'), 23);
+  // classic armor shapes match for every set material
+  const shapes = {
+    0: [0, 1, 2, 3, 5],          // helmet XXX / X X
+    1: [0, 2, 3, 4, 5, 6, 7, 8], // chestplate
+    2: [0, 1, 2, 3, 5, 6, 8],    // leggings
+    3: [0, 2, 3, 5],             // boots X X / X X
+  };
+  const material = { leaf: 'wheat', stone: 'cobble', iron: 'iron_ingot' };
+  for (const [tier, pieces] of Object.entries(ARMOR_SETS))
+    pieces.forEach((id, slot) => {
+      const grid = gridOf(3, shapes[slot].map((i) => [i, material[tier]]));
+      assert.equal(matchRecipe(grid, 3)?.output.id, id, `${tier} slot ${slot}`);
+    });
+  // worn set sums across slots, mixed sets too
+  const s = freshState(0);
+  ARMOR_SETS.iron.forEach((id, slot) => { s.slots[ARMOR_START + slot] = { id, count: 1 }; });
+  assert.equal(armorDefense(s), 23);
+  s.slots[ARMOR_START] = { id: 'leaf_cap', count: 1 };
+  assert.equal(armorDefense(s), 20);
+  // save round trip keeps the full set worn
+  const back = importCode(exportCode(s), 10);
+  assert.equal(armorDefense(back), 20);
+  assert.deepEqual(back.slots.slice(ARMOR_START, OFFHAND_SLOT).map((st) => st.id),
+    ['leaf_cap', 'iron_plates', 'iron_greaves', 'iron_boots']);
+});
+
+test('armor sets: merchant grant equips missing pieces only', () => {
+  const s = freshState(0);
+  s.slots[ARMOR_START + 1] = { id: 'stone_plates', count: 1 }; // old chestpiece
+  assert.deepEqual(missingArmorPieces(s, 'stone'),
+    ['stone_helm', 'stone_greaves', 'stone_boots']);
+  assert.equal(ownsArmorSet(s, 'stone'), false);
+  assert.deepEqual(grantArmorSet(s, 'stone'),
+    ['stone_helm', 'stone_greaves', 'stone_boots']);
+  assert.equal(ownsArmorSet(s, 'stone'), true);
+  assert.equal(armorDefense(s), 12);
+  assert.deepEqual(grantArmorSet(s, 'stone'), []); // nothing left to grant
+  // occupied slot: the piece goes to storage instead of replacing worn gear
+  const s2 = freshState(0);
+  s2.slots[ARMOR_START] = { id: 'leaf_cap', count: 1 };
+  grantArmorSet(s2, 'stone');
+  assert.equal(s2.slots[ARMOR_START].id, 'leaf_cap');
+  assert.equal(countItem(s2, 'stone_helm'), 1);
+  assert.equal(ownsArmorSet(s2, 'stone'), true);
+  // full storage plus occupied slots: grant refuses, changes nothing
+  const s3 = freshState(0);
+  s3.slots = s3.slots.map(() => ({ id: 'cobble', count: 64 }));
+  assert.equal(canGrantArmorSet(s3, 'leaf'), false);
+  assert.equal(grantArmorSet(s3, 'leaf'), null);
+  assert.equal(ownsArmorSet(s3, 'leaf'), false);
+});
+
+test('collections: tier rewards unlock recipes, locked ones do not craft', () => {
+  const s = freshState(0);
+  const stonePick = RECIPES.find((r) => r.id === 'stone_pickaxe');
+  const ironHelm = RECIPES.find((r) => r.id === 'iron_helm');
+  const planks = RECIPES.find((r) => r.id === 'planks');
+  assert.equal(recipeUnlocked(s, planks), true); // basics never lock
+  assert.equal(recipeUnlocked(s, stonePick), false);
+  assert.deepEqual(recipeUnlockInfo(s, stonePick),
+    { collection: 'cobble', tier: 1, collectionName: 'Cobblestone', have: 0, need: 10 });
+  // laying a locked recipe out by hand crafts nothing, grid untouched
+  const grid = gridOf(3, [[0, 'cobble'], [1, 'cobble'], [2, 'cobble'], [4, 'stick'], [7, 'stick']]);
+  const gridBefore = JSON.parse(JSON.stringify(grid));
+  let r = takeCraftOutput(s, grid, 3, null);
+  assert.equal(r.crafted, 0);
+  assert.deepEqual(grid, gridBefore);
+  // state aware preview hides the locked output, raw match still sees it
+  assert.equal(matchRecipe(grid, 3, RECIPES, s), null);
+  assert.equal(matchRecipe(grid, 3).output.id, 'stone_pickaxe');
+  // recipe book fill refuses and explains the lock
+  const g2 = gridOf(3, []);
+  addItem(s, 'cobble', 3); addItem(s, 'stick', 2);
+  const f = fillRecipeGrid(s, g2, 3, stonePick);
+  assert.equal(f.filled, 0);
+  assert.equal(f.locked, true);
+  assert.equal(f.unlock.need, 10);
+  assert.equal(countItem(s, 'cobble'), 3); // nothing consumed
+  // reaching the tier unlocks crafting and book fill
+  s.collections.cobble = 10;
+  assert.equal(recipeUnlocked(s, stonePick), true);
+  assert.equal(recipeUnlockInfo(s, stonePick), null);
+  r = takeCraftOutput(s, grid, 3, null);
+  assert.equal(r.crafted, 1);
+  assert.deepEqual(r.cursor, { id: 'stone_pickaxe', count: 1 });
+  // higher tiers stay locked until reached
+  s.collections.iron = 10;
+  assert.equal(recipeUnlocked(s, RECIPES.find((x) => x.id === 'iron_pickaxe')), true);
+  assert.equal(recipeUnlocked(s, ironHelm), false);
+  s.collections.iron = 50;
+  assert.equal(recipeUnlocked(s, ironHelm), true);
+  // reward lists cover several collections and report unlock state
+  const cobbleRewards = collectionRewards('cobble', s);
+  assert.ok(cobbleRewards.some((x) => x.recipeId === 'furnace' && x.tier === 1 && x.unlocked));
+  assert.ok(cobbleRewards.some((x) => x.recipeId === 'stone_helm' && x.tier === 2 && !x.unlocked));
+  for (const id of ['wood', 'wheat', 'coal', 'iron', 'bone', 'string'])
+    assert.ok(collectionRewards(id).length > 0, `${id} rewards`);
+});
+
+test('fortune: separate per skill, mining no longer boosts crops or logs', () => {
+  const miner = { mining: 100000, farming: 0, foraging: 0, combat: 0 };
+  const stats = skillStats(miner);
+  assert.ok(stats.fortunes.mining > 0 && stats.fortunes.mining <= 0.5);
+  assert.equal(stats.fortunes.farming, 0);
+  assert.equal(stats.fortunes.foraging, 0);
+  assert.equal(stats.fortunes.combat, 0);
+  assert.equal(stats.fortune, stats.fortunes.mining); // legacy alias
+  const farmer = { mining: 0, farming: 100000, foraging: 0, combat: 0 };
+  assert.ok(fortuneForSkill(farmer, 'farming') > 0);
+  assert.equal(fortuneForSkill(farmer, 'mining'), 0);
+  const fighter = { mining: 0, farming: 0, foraging: 0, combat: 100000 };
+  assert.ok(fortuneForSkill(fighter, 'combat') > 0);
+  assert.ok(fortuneForSkill(fighter, 'combat') <= 0.4);
+  assert.equal(fortuneForSkill(fighter, 'foraging'), 0);
+  assert.equal(fortuneForSkill(fighter, 'alchemy'), 0);
+  assert.equal(fortuneForSkill(null, 'mining'), 0);
 });

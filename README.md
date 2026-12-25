@@ -21,6 +21,24 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-25: Skyblock rules slice. Death now keeps your whole
+  inventory, armor and offhand, skyblock style: only 10% of your purse
+  coins are lost and banked coins stay safe. Armor is full 4 piece sets
+  (Leaf, Stone and Iron: helmet, chestplate, leggings, boots) with
+  classic crafting shapes from wheat, cobble and iron ingots, and
+  defense sums across every worn piece (5, 12 and 23 for a full set).
+  The Merchant sells the full set and only grants the pieces you are
+  missing. Collection tiers now unlock recipes: stone pickaxe and
+  furnace at Cobblestone I, the Stone set at Cobblestone II, iron gear
+  at Raw Iron I, the Iron set at Raw Iron II, plus torch, bread, bow,
+  shield, chest, sign, bone meal and the Leaf set from their own
+  collections. Locked recipes stay in the recipe book greyed out with a
+  lock and the requirement, and they do not craft until unlocked.
+  Basics like planks, sticks, the table and wooden gear never lock.
+  Fortune is separate per skill now: mining, farming, foraging and
+  combat each raise only their own bonus drop chance. Old saves keep
+  their chestpieces, which are now the chest slot of each set.
+
 - 2026-12-25: Minecraft Wiki crafting audit and furnace. Raw Iron now
   smelts into Iron Ingots in a crafted furnace (8 cobblestone ring,
   10 seconds per item, coal burns for 8), and iron tools need ingots
@@ -76,9 +94,12 @@ generated in code. No AI generated graphics anywhere.
    collect often and upgrade them for speed and space.
 5. Spend coins and resources on better tools and armor at the Merchant.
    Bought gear is a real item: tools go into your inventory and only work
-   while selected in the hotbar, armor equips into your armor slot.
-   Skills level up as you play and give permanent bonuses. Collections
-   count what you gather yourself, not what you buy.
+   while selected in the hotbar, armor sets equip their missing pieces
+   into the helmet, chestplate, leggings and boots slots and defense
+   sums across all worn pieces. Skills level up as you play and give
+   permanent bonuses, including a separate fortune per skill.
+   Collections count what you gather yourself, not what you buy, and
+   collection tiers unlock recipes (see the Skills tab for the list).
 6. Build on your island: select a block in your hotbar (dirt, planks,
    cobble, logs, crafting tables, torches) and place it. Breaking a
    placed block drops it as an item again.
@@ -101,9 +122,13 @@ generated in code. No AI generated graphics anywhere.
   recipes can slide anywhere in the grid and mirror. Recipes: 1 log =
   4 planks, 2 planks vertical = 4 sticks, 4 planks = crafting table,
   coal over a stick = 4 torches, 3 planks or cobble or iron on top with
-  2 sticks down the middle = pickaxe. Shift-click the output to craft
-  repeatedly. Closing the inventory returns grid items to your bag, and
-  anything that does not fit drops at your feet.
+  2 sticks down the middle = pickaxe. Armor sets use the classic shapes
+  (helmet, chestplate, leggings, boots) in wheat, cobble or iron ingots.
+  Some recipes are locked until a collection tier unlocks them: the
+  recipe book shows them greyed out with a lock and the requirement.
+  Shift-click the output to craft repeatedly. Closing the inventory
+  returns grid items to your bag, and anything that does not fit drops
+  at your feet.
 - Drops are item entities: they bob and spin in the world, merge with
   nearby stacks of the same item, can be picked up after 0.5 seconds
   (2 seconds for items you threw with Q), despawn after 5 minutes, and
@@ -117,11 +142,10 @@ Mechanics follow the public wiki descriptions:
 [Crafting Table](https://minecraft.fandom.com/wiki/Crafting_Table) and
 [Item (entity)](https://minecraft.fandom.com/wiki/Item_(entity)).
 
-Death drops your whole inventory where you died, like Minecraft. If you
-die away from your island or fall into the void, the items drop at your
-island spawn instead of being stranded or deleted. Death also costs 10%
-of the coins in your purse. Coins in the Bank are always safe, so
-deposit before a mining trip.
+Death keeps your whole inventory, armor and offhand, skyblock style.
+You respawn on your island and only lose 10% of the coins in your
+purse. Coins in the Bank are always safe, so deposit before a mining
+trip.
 
 ### Controls
 
