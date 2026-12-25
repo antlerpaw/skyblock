@@ -5,22 +5,19 @@
 // This file adds PawBlock content on top: items and prices, skills,
 // collections, minions, market, bank, objectives and saves.
 import {
-  registerItems, emptySlots, emptyArmor, validStack, syncCounts, addItem,
-  removeItem, countItem,
+  maxStack as pcMaxStack, addItem as pcAddItem, removeItem as pcRemoveItem,
+  clickSlot as pcClickSlot, shiftClick as pcShiftClick,
+  gatherStack as pcGatherStack, canFit as pcCanFit,
+  matchRecipe as pcMatchRecipe, craftFromGrid as pcCraftFromGrid,
+  createInventory, SLOT_COUNT, ARMOR_START, OFFHAND_SLOT,
 } from './pawcraft.js';
 export {
-  PAWCRAFT_VERSION, ITEM_DEFS, registerItems, itemDef,
-  HOTBAR_SIZE, MAIN_SIZE, SLOT_COUNT, ARMOR_SIZE, maxStack,
-  emptySlots, emptyArmor, createInventory, makeStack, validStack,
-  syncCounts, countItem, hasItemAnywhere, addItem, canFit, removeItem,
-  clickSlot, shiftClick, gatherStack, gatherToCursor, selectedStack,
-  heldStats, armorDefense, RECIPES, matchRecipe, consumeCraft,
-  craftFromGrid, takeCraftOutput, returnGridItems,
-  PICKUP_DELAY_DROP, PICKUP_DELAY_THROW, ITEM_DESPAWN_SECONDS,
-  ITEM_MERGE_RADIUS, PICKUP_BOX, PICKUP_DELAY_DROPPED_S,
-  PICKUP_DELAY_THROWN_S, ITEM_DESPAWN_S, createItemEntity,
-  canMergeEntities, mergeItemEntities, inPickupBox, tickItemEntities,
-  slotHTML, createHotbarUI, createInventoryUI,
+  PAWCRAFT_VERSION, HOTBAR_START, HOTBAR_SIZE, MAIN_START, MAIN_SIZE,
+  ARMOR_START, ARMOR_SIZE, OFFHAND_SLOT, SLOT_COUNT,
+  createInventory, selectSlot, cycleHotbar, selectedStack, makeStack,
+  isEmpty, hasItemAnywhere, PICKUP_DELAY_DROP, PICKUP_DELAY_THROW,
+  ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS, PICKUP_BOX, ITEM_DESPAWN_S,
+  createItemEntity, mergeItemEntities, tickItemEntities, pickupItemEntities,
 } from './pawcraft.js';
 
 // ---------- items ----------
@@ -37,20 +34,19 @@ export const ITEMS = {
   stick:  { name: 'Stick',        icon: '🥢', npc: 1, market: 2, skill: null,       xp: 0 },
   crafting_table: { name: 'Crafting Table', icon: '🧰', npc: 4, market: 8, skill: null, xp: 0, block: true },
   torch:  { name: 'Torch',        icon: '🔦', npc: 2, market: 4, skill: null,       xp: 0, block: true },
-  wooden_pickaxe: { name: 'Wooden Pickaxe', icon: '⛏️', npc: 8,   market: 14,  skill: null, xp: 0, tool: true, power: 2, damage: 5 },
-  stone_pickaxe:  { name: 'Stone Pickaxe',  icon: '⛏️', npc: 30,  market: 50,  skill: null, xp: 0, tool: true, power: 3, damage: 8 },
-  iron_pickaxe:   { name: 'Iron Pickaxe',   icon: '⛏️', npc: 120, market: 200, skill: null, xp: 0, tool: true, power: 5, damage: 13 },
-  paw_pickaxe:    { name: 'Golden Paw Pickaxe', icon: '🐾', npc: 400, market: 650, skill: null, xp: 0, tool: true, power: 8, damage: 20 },
-  leaf_wrap:    { name: 'Leaf Wrap',    icon: '🍃', npc: 20,  market: 35,  skill: null, xp: 0, armor: true, defense: 2 },
-  stone_plates: { name: 'Stone Plates', icon: '🛡️', npc: 90,  market: 150, skill: null, xp: 0, armor: true, defense: 5 },
-  iron_plates:  { name: 'Iron Plates',  icon: '🛡️', npc: 280, market: 460, skill: null, xp: 0, armor: true, defense: 9 },
-  ender_pearl: { name: 'Ender Pearl', icon: '🔮', npc: 50, market: 80, skill: null, xp: 0, max: 16 },
-  egg:         { name: 'Egg',         icon: '🥚', npc: 2,  market: 4,  skill: null, xp: 0, max: 16 },
-  snowball:    { name: 'Snowball',    icon: '❄️', npc: 1,  market: 2,  skill: null, xp: 0, max: 16 },
-  sign:        { name: 'Sign',        icon: '🪧', npc: 3,  market: 6,  skill: null, xp: 0, max: 16 },
+  wooden_pickaxe: { name: 'Wooden Pickaxe', icon: '⛏️', npc: 8,   market: 14,  skill: null, xp: 0, tool: true, maxStack: 1, power: 2, damage: 5 },
+  stone_pickaxe:  { name: 'Stone Pickaxe',  icon: '⛏️', npc: 30,  market: 50,  skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 8 },
+  iron_pickaxe:   { name: 'Iron Pickaxe',   icon: '⛏️', npc: 120, market: 200, skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 13 },
+  paw_pickaxe:    { name: 'Golden Paw Pickaxe', icon: '🐾', npc: 400, market: 650, skill: null, xp: 0, tool: true, maxStack: 1, power: 8, damage: 20 },
+  leaf_wrap:    { name: 'Leaf Wrap',    icon: '🍃', npc: 20,  market: 35,  skill: null, xp: 0, armor: true, maxStack: 1, defense: 2 },
+  stone_plates: { name: 'Stone Plates', icon: '🛡️', npc: 90,  market: 150, skill: null, xp: 0, armor: true, maxStack: 1, defense: 5 },
+  iron_plates:  { name: 'Iron Plates',  icon: '🛡️', npc: 280, market: 460, skill: null, xp: 0, armor: true, maxStack: 1, defense: 9 },
+  ender_pearl: { name: 'Ender Pearl', icon: '🔮', npc: 50, market: 80, skill: null, xp: 0, maxStack: 16 },
+  egg:         { name: 'Egg',         icon: '🥚', npc: 2,  market: 4,  skill: null, xp: 0, maxStack: 16 },
+  snowball:    { name: 'Snowball',    icon: '❄️', npc: 1,  market: 2,  skill: null, xp: 0, maxStack: 16 },
+  sign:        { name: 'Sign',        icon: '🪧', npc: 3,  market: 6,  skill: null, xp: 0, maxStack: 16 },
 };
 for (const id of ['wood', 'cobble', 'dirt', 'planks']) ITEMS[id].block = true;
-registerItems(ITEMS);
 // Tradable resources shown by the Merchant and the Market. Gear and the
 // stack-to-16 items live in ITEMS but are not market rows.
 export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'bone',
@@ -58,6 +54,128 @@ export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'bone',
 export const BLOCK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].block);
 export const TOOL_ITEM_BY_TIER = { wood: 'wooden_pickaxe', stone: 'stone_pickaxe', iron: 'iron_pickaxe', paw: 'paw_pickaxe' };
 export const ARMOR_ITEM_BY_TIER = { leaf: 'leaf_wrap', stone: 'stone_plates', iron: 'iron_plates' };
+
+// ---------- PawCraft adapters ----------
+// Canonical PawCraft slot layout: 0-8 hotbar, 9-35 main, 36-39 armor,
+// 40 offhand (41 slots). These thin wrappers pass PawBlock item defs to
+// the framework and keep state.inventory, a derived count cache of the
+// 36 storage slots, in sync for skills, market, minions and objectives.
+export const maxStack = (id) => pcMaxStack(id, ITEMS);
+export const emptySlots = () => Array(SLOT_COUNT).fill(null);
+export function syncCounts(state) {
+  const counts = {};
+  for (let i = 0; i < ARMOR_START; i++) {
+    const st = state.slots[i];
+    if (st) counts[st.id] = (counts[st.id] || 0) + st.count;
+  }
+  state.inventory = counts;
+  return counts;
+}
+export function validStack(raw) {
+  if (!raw || typeof raw !== 'object' || !ITEMS[raw.id]) return null;
+  const n = Math.floor(raw.count);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return { id: raw.id, count: Math.min(n, maxStack(raw.id)) };
+}
+export const countItem = (state, id) => {
+  let total = 0;
+  for (let i = 0; i < ARMOR_START; i++) {
+    const st = state.slots[i];
+    if (st && st.id === id) total += st.count;
+  }
+  return total;
+};
+export function addItem(state, id, count) {
+  const left = ITEMS[id] ? pcAddItem(state, id, count, ITEMS) : Math.max(0, Math.floor(count || 0));
+  syncCounts(state);
+  return left;
+}
+export function removeItem(state, id, count) {
+  const removed = pcRemoveItem(state, id, count);
+  syncCounts(state);
+  return removed;
+}
+export const canFit = (state, id, count) => pcCanFit(state, id, count, ITEMS);
+export function clickSlot(inv, index, button, cursor) {
+  const next = pcClickSlot(inv, index, button, cursor, ITEMS);
+  if (inv.slots.length === SLOT_COUNT && inv.inventory) syncCounts(inv);
+  return next;
+}
+export function shiftClick(state, index) {
+  const moved = pcShiftClick(state, index, ITEMS);
+  syncCounts(state);
+  return moved;
+}
+export function gatherStack(state, index, cursor) {
+  const next = pcGatherStack(state, index, cursor, ITEMS);
+  syncCounts(state);
+  return next;
+}
+export function heldStats(state) {
+  const st = state.slots[state.selected || 0];
+  const def = st && ITEMS[st.id];
+  if (def && def.tool) return { power: def.power, damage: def.damage, name: def.name, id: st.id };
+  return { power: 1, damage: 3, name: 'Bare Paw', id: null };
+}
+export function armorDefense(state) {
+  let total = 0;
+  for (let i = ARMOR_START; i < OFFHAND_SLOT; i++) {
+    const st = state.slots[i];
+    if (st) total += ITEMS[st.id]?.defense || 0;
+  }
+  return total;
+}
+
+// ---------- crafting recipes (PawBlock content, PawCraft matching) ----------
+export const RECIPES = [
+  { id: 'planks', output: { id: 'planks', count: 4 }, shapeless: ['wood'] },
+  { id: 'stick', output: { id: 'stick', count: 4 }, pattern: ['P', 'P'], key: { P: 'planks' } },
+  { id: 'crafting_table', output: { id: 'crafting_table', count: 1 }, pattern: ['PP', 'PP'], key: { P: 'planks' } },
+  { id: 'torch', output: { id: 'torch', count: 4 }, pattern: ['C', 'S'], key: { C: 'coal', S: 'stick' } },
+  { id: 'wooden_pickaxe', output: { id: 'wooden_pickaxe', count: 1 },
+    pattern: ['PPP', ' S ', ' S '], key: { P: 'planks', S: 'stick' } },
+  { id: 'stone_pickaxe', output: { id: 'stone_pickaxe', count: 1 },
+    pattern: ['CCC', ' S ', ' S '], key: { C: 'cobble', S: 'stick' } },
+  { id: 'iron_pickaxe', output: { id: 'iron_pickaxe', count: 1 },
+    pattern: ['III', ' S ', ' S '], key: { I: 'iron', S: 'stick' } },
+];
+export const matchRecipe = (grid, size, recipes = RECIPES) => pcMatchRecipe(grid, size, recipes);
+export const craftFromGrid = (grid, size, recipes = RECIPES) => pcCraftFromGrid(grid, size, recipes);
+// Take the crafting output onto the cursor, or shift-craft repeatedly
+// into the inventory while the recipe matches and the output fits.
+export function takeCraftOutput(state, grid, size, cursor, { shift = false } = {}) {
+  if (shift) {
+    let crafted = 0;
+    for (;;) {
+      const recipe = matchRecipe(grid, size);
+      if (!recipe || !canFit(state, recipe.output.id, recipe.output.count)) break;
+      craftFromGrid(grid, size);
+      addItem(state, recipe.output.id, recipe.output.count);
+      crafted++;
+    }
+    return { cursor, crafted };
+  }
+  const recipe = matchRecipe(grid, size);
+  if (!recipe) return { cursor, crafted: 0 };
+  const out = recipe.output;
+  if (cursor && (cursor.id !== out.id || cursor.count + out.count > maxStack(out.id)))
+    return { cursor, crafted: 0 };
+  craftFromGrid(grid, size);
+  return { cursor: { id: out.id, count: (cursor?.count || 0) + out.count }, crafted: 1 };
+}
+// Closing the inventory returns grid items; leftovers are reported so the
+// caller can drop them as item entities instead of deleting them.
+export function returnGridItems(state, grid) {
+  const leftover = [];
+  for (let i = 0; i < grid.length; i++) {
+    if (!grid[i]) continue;
+    const left = addItem(state, grid[i].id, grid[i].count);
+    if (left > 0) leftover.push({ id: grid[i].id, count: left });
+    grid[i] = null;
+  }
+  return leftover;
+}
+
 
 
 // ---------- skills ----------
@@ -256,9 +374,7 @@ export function freshState(nowMs = Date.now()) {
     coins: 25,
     bank: 0,
     // Minecraft survival starts with empty hands. No preset hotbar items.
-    slots: emptySlots(),
-    armor: emptyArmor(),
-    offhand: null,
+    slots: emptySlots(), // PawCraft 41 slots: hotbar, main, armor, offhand
     selected: 0,
     inventory: {},
     collections: {},
@@ -294,13 +410,20 @@ export function sanitizeState(raw, nowMs = Date.now()) {
   if (Array.isArray(raw.slots)) {
     // Current save format: real slots win, counts are derived from them.
     base.slots = emptySlots();
-    raw.slots.slice(0, 36).forEach((st, i) => { base.slots[i] = validStack(st); });
+    raw.slots.slice(0, SLOT_COUNT).forEach((st, i) => { base.slots[i] = validStack(st); });
+    // Intermediate format had separate armor/offhand fields. Fold them in.
     if (Array.isArray(raw.armor))
       raw.armor.slice(0, 4).forEach((st, i) => {
         const v = validStack(st);
-        base.armor[i] = v && ITEMS[v.id].armor ? v : null;
+        if (v && ITEMS[v.id].armor && !base.slots[ARMOR_START + i])
+          base.slots[ARMOR_START + i] = v;
       });
-    base.offhand = validStack(raw.offhand);
+    const off = validStack(raw.offhand);
+    if (off && !base.slots[OFFHAND_SLOT]) base.slots[OFFHAND_SLOT] = off;
+    for (let i = ARMOR_START; i < OFFHAND_SLOT; i++) {
+      const st = base.slots[i];
+      if (st && !ITEMS[st.id].armor) base.slots[i] = null;
+    }
     base.selected = Math.min(8, num(raw.selected));
   } else {
     // Old save migration: inventory was plain counts. Convert them into
@@ -311,7 +434,7 @@ export function sanitizeState(raw, nowMs = Date.now()) {
     const toolItem = TOOL_ITEM_BY_TIER[legacyTools];
     if (toolItem) addItem(base, toolItem, 1);
     const armorItem = ARMOR_ITEM_BY_TIER[legacyArmor];
-    if (armorItem) base.armor[1] = { id: armorItem, count: 1 };
+    if (armorItem) base.slots[ARMOR_START + 1] = { id: armorItem, count: 1 };
   }
   syncCounts(base);
   for (const kind of Object.keys(MINION_DEFS)) {

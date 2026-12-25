@@ -1,439 +1,603 @@
-// PawCraft framework v0.1.0
-// Canonical repo: https://github.com/antlerpaw/pawcraft
-// This is a vendored copy. Keep it byte-identical across Antler & Paw games
-// (Skyblock/PawBlock, Bedwars, ...) and sync changes back to the canonical
-// repo. Games register their own item definitions with registerItems() and
-// build their rules on top of this shared Minecraft-mechanics core.
+// PawCraft 0.1.0
+// Common Minecraft clone framework for Antler & Paw derived games.
+// Hand coded, no dependencies, no copied Minecraft assets, textures or code.
+// Mechanics follow the public wiki descriptions linked in README.md.
+// Works in the browser and in Node (ES module).
 //
-// Mechanics follow Minecraft 1:1 where it matters. Sources:
-//   https://minecraft.fandom.com/wiki/Stack
-//   https://minecraft.fandom.com/wiki/Crafting_Table
-//   https://minecraft.fandom.com/wiki/Item_(entity)
+// Slot layout (41 slots total):
+//   0..8    hotbar (selected slot is the hand)
+//   9..35   main inventory (27 slots, 3 rows of 9)
+//   36..39  armor (helmet, chestplate, leggings, boots)
+//   40      offhand
+// A stack is { id, count, tier? }. An empty slot is null.
 
-// ---------- item registry ----------
-// Built-in common items. Games merge in their own definitions (prices,
-// skills, icons) with registerItems(). A definition may set:
-//   max: explicit stack size, tool: true (stacks to 1), armor: true (1),
-//   block: placeable, power/damage for tools, defense for armor.
 export const PAWCRAFT_VERSION = '0.1.0';
-export const ITEM_DEFS = {
-  wood: { name: 'Oak Log', block: true },
-  planks: { name: 'Planks', block: true },
-  stick: { name: 'Stick' },
-  crafting_table: { name: 'Crafting Table', block: true },
-  torch: { name: 'Torch', block: true },
-  cobble: { name: 'Cobblestone', block: true },
-  dirt: { name: 'Dirt', block: true },
-  coal: { name: 'Coal' },
-  iron: { name: 'Raw Iron' },
-  wooden_pickaxe: { name: 'Wooden Pickaxe', tool: true, power: 2, damage: 5 },
-  stone_pickaxe: { name: 'Stone Pickaxe', tool: true, power: 3, damage: 8 },
-  iron_pickaxe: { name: 'Iron Pickaxe', tool: true, power: 5, damage: 13 },
-  // Stack to 16 in Minecraft.
-  ender_pearl: { name: 'Ender Pearl', max: 16 },
-  egg: { name: 'Egg', max: 16 },
-  snowball: { name: 'Snowball', max: 16 },
-  sign: { name: 'Sign', max: 16 },
-};
-export function registerItems(defs) {
-  for (const [id, def] of Object.entries(defs || {}))
-    ITEM_DEFS[id] = { ...(ITEM_DEFS[id] || {}), ...def };
-  return ITEM_DEFS;
-}
-export const itemDef = (id) => ITEM_DEFS[id] || null;
 
-// ---------- inventory core ----------
-// 36 storage slots: 0-8 hotbar, 9-35 main inventory (27). Plus 4 armor
-// slots and 1 offhand slot. Most items stack to 64, ender pearls, eggs,
-// snowballs and signs stack to 16, tools and armor do not stack (1).
-export const HOTBAR_SIZE = 9, MAIN_SIZE = 27, SLOT_COUNT = 36, ARMOR_SIZE = 4;
-export function maxStack(id) {
-  const def = ITEM_DEFS[id];
-  if (!def) return 64;
-  if (def.max) return def.max;
-  if (def.tool || def.armor) return 1;
+export const HOTBAR_START = 0;
+export const HOTBAR_SIZE = 9;
+export const MAIN_START = 9;
+export const MAIN_SIZE = 27;
+export const ARMOR_START = 36;
+export const ARMOR_SIZE = 4;
+export const OFFHAND_SLOT = 40;
+export const SLOT_COUNT = 41;
+
+export const PICKUP_DELAY_DROP = 0.5; // 10 ticks, block/mob drops
+export const PICKUP_DELAY_THROW = 2; // 40 ticks, player thrown with Q
+export const ITEM_DESPAWN_SECONDS = 300; // 6000 ticks, 5 minutes
+export const ITEM_MERGE_RADIUS = 0.75; // 3/4 block
+
+// ---------------------------------------------------------------- stacks
+
+function defOf(id, defs) {
+  if (!defs) return null;
+  if (defs instanceof Map) return defs.get(id) || null;
+  if (Array.isArray(defs)) return defs.find((d) => d && d.id === id) || null;
+  if (typeof defs === 'object') {
+    if (defs.defs) return defOf(id, defs.defs);
+    return defs[id] || null;
+  }
+  return null;
+}
+
+// Stack limit for an item id: 64 for most items, 16 for throwables and
+// similar, 1 for durability items, filled buckets and potions.
+// Pass defs (object, Map or array of {id, maxStack}) to override per game.
+export function maxStack(id, defs) {
+  const def = defOf(id, defs);
+  if (def) {
+    const m = def.maxStack ?? def.stack ?? def.stackSize;
+    if (Number.isFinite(m) && m > 0) return Math.floor(m);
+  }
+  const s = String(id).toLowerCase();
+  if (/(snowball|egg|ender_pearl|pearl|sign|bucket)$/.test(s) || s.includes('snowball')) return 16;
+  if (/(sword|pickaxe|axe|shovel|hoe|helmet|chestplate|leggings|boots|bow|crossbow|shield|shears|fishing_rod|flint_and_steel|potion|water_bucket|lava_bucket|milk_bucket|elytra|trident|mace)$/.test(s)) return 1;
   return 64;
 }
-export const emptySlots = () => Array(SLOT_COUNT).fill(null);
-export const emptyArmor = () => Array(ARMOR_SIZE).fill(null);
-export function createInventory() {
-  return { slots: emptySlots(), armor: emptyArmor(), offhand: null, selected: 0, inventory: {} };
+
+export function makeStack(id, count = 1, tier) {
+  const stack = { id, count };
+  if (tier !== undefined) stack.tier = tier;
+  return stack;
 }
-export const makeStack = (id, count = 1) =>
-  ITEM_DEFS[id] && count > 0 ? { id, count: Math.min(Math.floor(count), maxStack(id)) } : null;
-export function validStack(raw) {
-  if (!raw || typeof raw !== 'object' || !ITEM_DEFS[raw.id]) return null;
-  const n = Math.floor(raw.count);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return { id: raw.id, count: Math.min(n, maxStack(raw.id)) };
+
+function sameKind(a, b) {
+  return !!a && !!b && a.id === b.id && (a.tier ?? null) === (b.tier ?? null);
 }
-// inv.inventory is a derived count cache of the 36 slots, kept in sync so
-// game systems (skills, market, objectives) can keep reading plain counts.
-export function syncCounts(inv) {
-  const counts = {};
-  for (const st of inv.slots || []) if (st) counts[st.id] = (counts[st.id] || 0) + st.count;
-  inv.inventory = counts;
-  return counts;
+
+// ------------------------------------------------------------- inventory
+
+export function createInventory(selected = 0) {
+  return {
+    slots: new Array(SLOT_COUNT).fill(null),
+    selected: Math.min(HOTBAR_SIZE - 1, Math.max(0, selected | 0)),
+  };
 }
-export const countItem = (inv, id) =>
-  (inv.slots || []).reduce((sum, st) => sum + (st && st.id === id ? st.count : 0), 0);
-export const hasItemAnywhere = (inv, id) =>
-  countItem(inv, id) > 0 || (inv.armor || []).some((st) => st && st.id === id) ||
-  !!(inv.offhand && inv.offhand.id === id);
-// Add count of id: merge into existing partial stacks first (hotbar, then
-// main), then empty hotbar slots, then empty main slots. Returns the
-// leftover that did not fit. Nothing is silently deleted.
-export function addItem(inv, id, count) {
-  if (!ITEM_DEFS[id] || !(count > 0)) return Math.max(0, Math.floor(count || 0));
-  let left = Math.floor(count);
-  const max = maxStack(id);
-  for (let i = 0; i < SLOT_COUNT && left; i++) {
-    const st = inv.slots[i];
-    if (st && st.id === id && st.count < max) {
-      const move = Math.min(max - st.count, left);
-      st.count += move; left -= move;
+
+export function selectSlot(inv, index) {
+  inv.selected = Math.min(HOTBAR_SIZE - 1, Math.max(0, index | 0));
+  return inv.selected;
+}
+
+// Mouse wheel: positive delta moves selection right, wraps around.
+export function cycleHotbar(inv, delta) {
+  const step = delta > 0 ? 1 : delta < 0 ? -1 : 0;
+  inv.selected = (inv.selected + step + HOTBAR_SIZE) % HOTBAR_SIZE;
+  return inv.selected;
+}
+
+export function selectedStack(inv) {
+  return inv.slots[HOTBAR_START + inv.selected] || null;
+}
+
+// Add count of id. Merges into existing stacks first (hotbar, then main),
+// then empty hotbar slots, then empty main slots, like picked up items.
+// meta may be { defs, tier } or a defs object directly.
+// Returns the leftover count that did not fit (0 when everything fit).
+export function addItem(inv, id, count = 1, meta) {
+  let left = Math.max(0, Math.floor(count));
+  if (!id || left === 0) return left;
+  const defs = meta && (meta.defs || meta.tier !== undefined) ? meta.defs : meta;
+  const tier = meta && typeof meta === 'object' ? meta.tier : undefined;
+  const cap = maxStack(id, defs);
+  const order = [];
+  for (let i = HOTBAR_START; i < HOTBAR_START + HOTBAR_SIZE; i++) order.push(i);
+  for (let i = MAIN_START; i < MAIN_START + MAIN_SIZE; i++) order.push(i);
+  const probe = makeStack(id, 1, tier);
+  for (const i of order) {
+    if (left === 0) break;
+    const s = inv.slots[i];
+    if (sameKind(s, probe) && s.count < cap) {
+      const move = Math.min(cap - s.count, left);
+      s.count += move;
+      left -= move;
     }
   }
-  for (let i = 0; i < SLOT_COUNT && left; i++) {
+  for (const i of order) {
+    if (left === 0) break;
     if (!inv.slots[i]) {
-      const move = Math.min(max, left);
-      inv.slots[i] = { id, count: move }; left -= move;
+      const move = Math.min(cap, left);
+      inv.slots[i] = makeStack(id, move, tier);
+      left -= move;
     }
   }
-  syncCounts(inv);
   return left;
 }
-export function canFit(inv, id, count) {
-  const probe = { slots: inv.slots.map((st) => (st ? { ...st } : null)), inventory: {} };
-  return addItem(probe, id, count) === 0;
-}
-// Remove count of id, main inventory first so the hotbar survives longest.
+
+// Remove up to count of id (hotbar first, then main, then armor/offhand).
 // Returns how many were actually removed.
-export function removeItem(inv, id, count) {
-  let left = Math.floor(count || 0), removed = 0;
-  const order = [...Array(MAIN_SIZE).keys()].map((i) => i + HOTBAR_SIZE)
-    .concat([...Array(HOTBAR_SIZE).keys()]);
-  for (const i of order) {
-    if (!left) break;
-    const st = inv.slots[i];
-    if (st && st.id === id) {
-      const take = Math.min(st.count, left);
-      st.count -= take; left -= take; removed += take;
-      if (st.count <= 0) inv.slots[i] = null;
+export function removeItem(inv, id, count = 1) {
+  let left = Math.max(0, Math.floor(count));
+  const start = left;
+  for (let i = 0; i < SLOT_COUNT && left > 0; i++) {
+    const s = inv.slots[i];
+    if (s && s.id === id) {
+      const take = Math.min(s.count, left);
+      s.count -= take;
+      left -= take;
+      if (s.count <= 0) inv.slots[i] = null;
     }
   }
-  syncCounts(inv);
-  return removed;
+  return start - left;
 }
-// One inventory click on slots[index] with the cursor stack.
-// Left: pick up / put down the whole stack, merge same item, swap different.
-// Right: empty cursor picks up half rounded up (odd stack: cursor gets the
-// larger half, the slot keeps the smaller half); holding a stack places
-// one; a different item swaps. Returns the new cursor stack (or null).
-export function clickSlot(slots, index, cursor, button = 'left') {
-  const slot = slots[index] || null;
-  if (button === 'right') {
-    if (!cursor) {
-      if (!slot) return null;
-      const take = Math.ceil(slot.count / 2);
-      slots[index] = slot.count - take > 0 ? { id: slot.id, count: slot.count - take } : null;
-      return { id: slot.id, count: take };
-    }
-    if (!slot) {
-      slots[index] = { id: cursor.id, count: 1 };
-      return cursor.count > 1 ? { id: cursor.id, count: cursor.count - 1 } : null;
-    }
-    if (slot.id === cursor.id && slot.count < maxStack(slot.id)) {
-      slot.count += 1;
-      return cursor.count > 1 ? { id: cursor.id, count: cursor.count - 1 } : null;
-    }
-    if (slot.id !== cursor.id) { slots[index] = cursor; return slot; }
-    return cursor; // same item but the slot is full: nothing moves
+
+export function countItem(inv, id) {
+  let total = 0;
+  for (const s of inv.slots) if (s && s.id === id) total += s.count;
+  return total;
+}
+
+export function isEmpty(inv) {
+  return inv.slots.every((s) => !s);
+}
+
+// Q drops one from the selected slot, Ctrl+Q drops the whole stack.
+// Returns the dropped stack (or null). The game turns it into an item
+// entity with createItemEntity(..., { thrown: true }).
+export function dropSelected(inv, wholeStack = false) {
+  const i = HOTBAR_START + inv.selected;
+  const s = inv.slots[i];
+  if (!s) return null;
+  if (wholeStack || s.count <= 1) {
+    inv.slots[i] = null;
+    return s;
   }
-  if (!cursor) { slots[index] = null; return slot; }
-  if (!slot) { slots[index] = cursor; return null; }
-  if (slot.id === cursor.id) {
-    const move = Math.min(maxStack(slot.id) - slot.count, cursor.count);
+  s.count -= 1;
+  return makeStack(s.id, 1, s.tier);
+}
+
+// Click a slot with the cursor stack. button: 0/'left' or 2/'right'.
+// Left: pick up whole stack, place all, merge same id, swap different.
+// Right: split half (odd stack leaves the smaller half in the slot),
+// place one, merge one, swap different.
+// Mutates inv.slots[index]. Returns the new cursor stack (or null).
+export function clickSlot(inv, index, button, cursor, defs) {
+  const right = button === 2 || button === 'right';
+  const slot = inv.slots[index] || null;
+  if (!cursor) {
+    if (!slot) return null;
+    if (!right) {
+      inv.slots[index] = null;
+      return slot;
+    }
+    const take = Math.ceil(slot.count / 2);
+    slot.count -= take;
+    if (slot.count <= 0) inv.slots[index] = null;
+    return makeStack(slot.id, take, slot.tier);
+  }
+  if (!slot) {
+    if (!right) {
+      inv.slots[index] = cursor;
+      return null;
+    }
+    inv.slots[index] = makeStack(cursor.id, 1, cursor.tier);
+    cursor.count -= 1;
+    return cursor.count > 0 ? cursor : null;
+  }
+  if (sameKind(slot, cursor)) {
+    const cap = maxStack(slot.id, defs);
+    const room = Math.max(0, cap - slot.count);
+    const move = right ? Math.min(1, room, cursor.count) : Math.min(room, cursor.count);
     slot.count += move;
-    return cursor.count - move > 0 ? { id: cursor.id, count: cursor.count - move } : null;
+    cursor.count -= move;
+    return cursor.count > 0 ? cursor : null;
   }
-  slots[index] = cursor;
+  inv.slots[index] = cursor;
   return slot;
 }
-// Shift-click: hotbar <-> main inventory. Merges into the other region
-// first, then empty slots there. Leftover stays in the source slot.
-export function shiftClick(inv, index) {
-  const st = inv.slots[index];
-  if (!st) return 0;
-  const target = index < HOTBAR_SIZE
-    ? [...Array(MAIN_SIZE).keys()].map((i) => i + HOTBAR_SIZE)
-    : [...Array(HOTBAR_SIZE).keys()];
-  let left = st.count;
-  for (const i of target) {
-    if (!left) break;
-    const t = inv.slots[i];
-    if (t && t.id === st.id && t.count < maxStack(st.id)) {
-      const move = Math.min(maxStack(st.id) - t.count, left);
-      t.count += move; left -= move;
+
+// Shift click: hotbar <-> main inventory, armor/offhand -> hotbar/main.
+// Merges into existing stacks first, then empty slots.
+// Returns how many items moved.
+export function shiftClick(inv, index, defs) {
+  const slot = inv.slots[index];
+  if (!slot) return 0;
+  let targets;
+  if (index < MAIN_START) targets = range(MAIN_START, MAIN_SIZE);
+  else if (index < ARMOR_START) targets = range(HOTBAR_START, HOTBAR_SIZE);
+  else targets = [...range(HOTBAR_START, HOTBAR_SIZE), ...range(MAIN_START, MAIN_SIZE)];
+  const cap = maxStack(slot.id, defs);
+  let moved = 0;
+  for (const i of targets) {
+    if (slot.count === 0) break;
+    const s = inv.slots[i];
+    if (sameKind(s, slot) && s.count < cap) {
+      const move = Math.min(cap - s.count, slot.count);
+      s.count += move;
+      slot.count -= move;
+      moved += move;
     }
   }
-  for (const i of target) {
-    if (!left) break;
+  for (const i of targets) {
+    if (slot.count === 0) break;
     if (!inv.slots[i]) {
-      const move = Math.min(maxStack(st.id), left);
-      inv.slots[i] = { id: st.id, count: move }; left -= move;
+      const move = Math.min(cap, slot.count);
+      inv.slots[i] = makeStack(slot.id, move, slot.tier);
+      slot.count -= move;
+      moved += move;
     }
   }
-  const moved = st.count - left;
-  inv.slots[index] = left > 0 ? { id: st.id, count: left } : null;
-  syncCounts(inv);
+  if (slot.count <= 0) inv.slots[index] = null;
   return moved;
 }
-// Double-click gather: pull every stack of the cursor item into the
-// cursor, up to its max stack. Returns the new cursor.
-export function gatherStack(inv, cursor) {
-  if (!cursor) return cursor;
-  let room = maxStack(cursor.id) - cursor.count;
-  for (let i = 0; i < SLOT_COUNT && room > 0; i++) {
-    const st = inv.slots[i];
-    if (st && st.id === cursor.id) {
-      const take = Math.min(st.count, room);
-      st.count -= take; room -= take; cursor.count += take;
-      if (st.count <= 0) inv.slots[i] = null;
-    }
-  }
-  syncCounts(inv);
-  return cursor;
-}
-export const gatherToCursor = gatherStack;
-export const selectedStack = (inv) => inv.slots?.[inv.selected || 0] || null;
-export function heldStats(inv) {
-  const st = selectedStack(inv);
-  const def = st && ITEM_DEFS[st.id];
-  if (def && def.tool) return { power: def.power || 1, damage: def.damage || 3, name: def.name, id: st.id };
-  return { power: 1, damage: 3, name: 'Bare Paw', id: null };
-}
-export const armorDefense = (inv) =>
-  (inv.armor || []).reduce((sum, st) => sum + (st ? (ITEM_DEFS[st.id]?.defense || 0) : 0), 0);
 
-// ---------- crafting ----------
-// 2x2 grid in the inventory, 3x3 at a crafting table. Shaped recipes can
-// slide anywhere in the grid and mirror horizontally. Shapeless recipes
-// match in any arrangement.
-export const RECIPES = [
-  { id: 'planks', output: { id: 'planks', count: 4 }, shapeless: ['wood'] },
-  { id: 'stick', output: { id: 'stick', count: 4 }, pattern: ['P', 'P'], key: { P: 'planks' } },
-  { id: 'crafting_table', output: { id: 'crafting_table', count: 1 }, pattern: ['PP', 'PP'], key: { P: 'planks' } },
-  { id: 'torch', output: { id: 'torch', count: 4 }, pattern: ['C', 'S'], key: { C: 'coal', S: 'stick' } },
-  { id: 'wooden_pickaxe', output: { id: 'wooden_pickaxe', count: 1 },
-    pattern: ['PPP', ' S ', ' S '], key: { P: 'planks', S: 'stick' } },
-  { id: 'stone_pickaxe', output: { id: 'stone_pickaxe', count: 1 },
-    pattern: ['CCC', ' S ', ' S '], key: { C: 'cobble', S: 'stick' } },
-  { id: 'iron_pickaxe', output: { id: 'iron_pickaxe', count: 1 },
-    pattern: ['III', ' S ', ' S '], key: { I: 'iron', S: 'stick' } },
-];
-function trimmedGrid(grid, size) {
-  let minX = size, maxX = -1, minY = size, maxY = -1;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++)
-    if (grid[y * size + x]) {
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-    }
-  if (maxX < 0) return null;
-  const rows = [];
-  for (let y = minY; y <= maxY; y++) {
-    const row = [];
-    for (let x = minX; x <= maxX; x++) row.push(grid[y * size + x]?.id || null);
-    rows.push(row);
+// Double click: gather same id stacks into the cursor up to a full stack.
+// With an empty cursor, picks up the clicked stack first, then gathers.
+// Returns the cursor stack (or null).
+export function gatherStack(inv, index, cursor, defs) {
+  let cur = cursor || null;
+  if (!cur) {
+    const slot = inv.slots[index];
+    if (!slot) return null;
+    cur = slot;
+    inv.slots[index] = null;
   }
-  return rows;
+  const cap = maxStack(cur.id, defs);
+  for (let i = HOTBAR_START; i < ARMOR_START && cur.count < cap; i++) {
+    const s = inv.slots[i];
+    if (sameKind(s, cur)) {
+      const take = Math.min(cap - cur.count, s.count);
+      s.count -= take;
+      cur.count += take;
+      if (s.count <= 0) inv.slots[i] = null;
+    }
+  }
+  return cur;
 }
-export function matchRecipe(grid, size, recipes = RECIPES) {
-  const rows = trimmedGrid(grid, size);
-  if (!rows) return null;
-  const flat = rows.flat().filter(Boolean);
-  for (const recipe of recipes) {
-    if (recipe.shapeless) {
-      const want = [...recipe.shapeless].sort(), got = [...flat].sort();
-      if (want.length === got.length && want.every((id, i) => id === got[i])) return recipe;
+
+function range(start, size) {
+  return Array.from({ length: size }, (_, i) => start + i);
+}
+
+// -------------------------------------------------------------- crafting
+// Recipes:
+//   shaped:   { output: {id, count}, pattern: ['XX', 'XX'], key: {X: 'planks'} }
+//   shaped:   { output: {id, count}, shape: [['planks','planks'],[null,'stick']] }
+//   shapeless:{ output: {id, count}, ingredients: ['log'] }
+//   shapeless:{ output: {id, count}, shapeless: ['log', 'stick'] }
+// result: may be used instead of output. A bare string output means count 1.
+// Shaped recipes can slide anywhere in the grid and mirror horizontally.
+// The grid is an array of size*size stacks (or null, or bare id strings).
+// Inventory crafting is 2x2, a crafting table is 3x3.
+
+function recipeOutput(recipe) {
+  const out = recipe.output ?? recipe.result;
+  if (!out) return null;
+  if (typeof out === 'string') return { id: out, count: 1 };
+  return { id: out.id, count: out.count ?? 1, ...(out.tier !== undefined ? { tier: out.tier } : {}) };
+}
+
+function recipeShape(recipe) {
+  if (Array.isArray(recipe.shape)) {
+    return recipe.shape.map((row) => row.map((c) => c || null));
+  }
+  if (Array.isArray(recipe.pattern)) {
+    const key = recipe.key || {};
+    return recipe.pattern.map((row) =>
+      [...row].map((ch) => (ch === ' ' || ch === '.' ? null : key[ch] || null)),
+    );
+  }
+  return null;
+}
+
+function recipeIngredients(recipe) {
+  if (Array.isArray(recipe.ingredients)) return recipe.ingredients;
+  if (Array.isArray(recipe.shapeless)) return recipe.shapeless;
+  return null;
+}
+
+function gridIds(grid) {
+  return grid.map((c) => (c ? (typeof c === 'string' ? c : c.id) : null));
+}
+
+function matchShaped(ids, size, shape) {
+  const rows = shape.length;
+  const cols = Math.max(...shape.map((r) => r.length));
+  if (rows > size || cols > size) return false;
+  const variants = [shape, shape.map((row) => [...row].reverse())];
+  for (const variant of variants) {
+    for (let oy = 0; oy + rows <= size; oy++) {
+      for (let ox = 0; ox + cols <= size; ox++) {
+        let ok = true;
+        for (let y = 0; y < size && ok; y++) {
+          for (let x = 0; x < size && ok; x++) {
+            const inShape = y >= oy && y < oy + rows && x >= ox && x < ox + cols;
+            const want = inShape ? variant[y - oy][x - ox] || null : null;
+            if (ids[y * size + x] !== want) ok = false;
+          }
+        }
+        if (ok) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Returns the first matching recipe, or null.
+export function matchRecipe(grid, size, recipes) {
+  const ids = gridIds(grid);
+  for (const recipe of recipes || []) {
+    const shape = recipeShape(recipe);
+    if (shape) {
+      if (matchShaped(ids, size, shape)) return recipe;
       continue;
     }
-    const pat = recipe.pattern;
-    if (pat.length !== rows.length || pat[0].length !== rows[0].length) continue;
-    for (const mirror of [false, true]) {
-      let ok = true;
-      for (let y = 0; y < pat.length && ok; y++)
-        for (let x = 0; x < pat[0].length && ok; x++) {
-          const ch = pat[y][mirror ? pat[0].length - 1 - x : x];
-          const wantId = ch === ' ' ? null : recipe.key[ch];
-          if ((rows[y][x] || null) !== wantId) ok = false;
-        }
-      if (ok) return recipe;
+    const ingredients = recipeIngredients(recipe);
+    if (ingredients) {
+      const present = ids.filter(Boolean).sort();
+      const want = [...ingredients].sort();
+      if (present.length === want.length && present.every((id, i) => id === want[i])) return recipe;
     }
   }
   return null;
 }
-export function consumeCraft(grid) {
-  for (let i = 0; i < grid.length; i++) {
-    if (!grid[i]) continue;
-    grid[i].count -= 1;
-    if (grid[i].count <= 0) grid[i] = null;
-  }
-}
-// Take the crafting output. Normal click puts one craft on the cursor
-// (merging with a same-item cursor). Shift-click crafts repeatedly into
-// the inventory while the recipe still matches and the output fits.
-// Returns { cursor, crafted }.
-export function craftFromGrid(inv, grid, size, cursor, { shift = false, recipes = RECIPES } = {}) {
-  if (shift) {
-    let crafted = 0;
-    for (;;) {
-      const recipe = matchRecipe(grid, size, recipes);
-      if (!recipe || !canFit(inv, recipe.output.id, recipe.output.count)) break;
-      consumeCraft(grid);
-      addItem(inv, recipe.output.id, recipe.output.count);
-      crafted++;
-    }
-    return { cursor, crafted };
-  }
+
+// Craft once: consume one from every occupied grid cell, return the output
+// stack, or null when nothing matches. Mutates the grid.
+export function craftFromGrid(grid, size, recipes) {
   const recipe = matchRecipe(grid, size, recipes);
-  if (!recipe) return { cursor, crafted: 0 };
-  const out = recipe.output;
-  if (cursor && (cursor.id !== out.id || cursor.count + out.count > maxStack(out.id)))
-    return { cursor, crafted: 0 };
-  consumeCraft(grid);
-  return { cursor: { id: out.id, count: (cursor?.count || 0) + out.count }, crafted: 1 };
-}
-export const takeCraftOutput = craftFromGrid;
-// Closing the inventory returns grid items to the inventory. Returns the
-// leftover stacks that did not fit, so the caller can drop them as items.
-export function returnGridItems(inv, grid) {
-  const leftover = [];
+  if (!recipe) return null;
   for (let i = 0; i < grid.length; i++) {
-    if (!grid[i]) continue;
-    const left = addItem(inv, grid[i].id, grid[i].count);
-    if (left > 0) leftover.push({ id: grid[i].id, count: left });
-    grid[i] = null;
-  }
-  return leftover;
-}
-
-// ---------- item entities ----------
-// Dropped items can be picked up after 10 ticks (0.5s), items thrown by a
-// player after 40 ticks (2s). Same stackable items merge within 0.75
-// blocks if the total fits the max stack. Items despawn after 6000 ticks
-// (5 minutes). The pickup box reaches 1 block horizontally and 0.5
-// vertically from the player.
-export const PICKUP_DELAY_DROP = 0.5;
-export const PICKUP_DELAY_THROW = 2;
-export const ITEM_DESPAWN_SECONDS = 300;
-export const ITEM_MERGE_RADIUS = 0.75;
-export const PICKUP_BOX = { horizontal: 1, vertical: 0.5 };
-// Backwards-friendly aliases.
-export const PICKUP_DELAY_DROPPED_S = PICKUP_DELAY_DROP;
-export const PICKUP_DELAY_THROWN_S = PICKUP_DELAY_THROW;
-export const ITEM_DESPAWN_S = ITEM_DESPAWN_SECONDS;
-
-export function createItemEntity(id, count, x, y, z, { thrown = false, vx = 0, vy = 0, vz = 0, meta = null } = {}) {
-  return {
-    id, count, x, y, z, vx, vy, vz, thrown, meta,
-    age: 0, delay: thrown ? PICKUP_DELAY_THROW : PICKUP_DELAY_DROP,
-  };
-}
-export const canMergeEntities = (a, b) =>
-  a.id === b.id && a.count + b.count <= maxStack(a.id) &&
-  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= ITEM_MERGE_RADIUS;
-// Merge a list of {id,count,x,y,z} entities in place. A full stack keeps
-// the remainder in the other entity. Returns the list.
-export function mergeItemEntities(list) {
-  for (let i = 0; i < list.length; i++) {
-    for (let j = list.length - 1; j > i; j--) {
-      const a = list[i], b = list[j];
-      if (a.id === b.id && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= ITEM_MERGE_RADIUS) {
-        const move = Math.min(maxStack(a.id) - a.count, b.count);
-        if (move > 0) { a.count += move; b.count -= move; }
-        if (b.count <= 0) list.splice(j, 1);
-      }
+    const cell = grid[i];
+    if (!cell) continue;
+    if (typeof cell === 'string') grid[i] = null;
+    else {
+      cell.count -= 1;
+      if (cell.count <= 0) grid[i] = null;
     }
+  }
+  return recipeOutput(recipe);
+}
+
+// ----------------------------------------------------------- item entity
+// Dropped items in the world: pickup delay, merging, 5 minute despawn.
+
+export function createItemEntity(id, count = 1, pos = { x: 0, y: 0, z: 0 }, opts = {}) {
+  const thrown = !!opts.thrown;
+  const entity = {
+    id,
+    count,
+    pos: { x: pos.x || 0, y: pos.y || 0, z: pos.z || 0 },
+    vel: opts.vel || opts.velocity
+      ? { ...(opts.vel || opts.velocity) }
+      : { x: 0, y: 0, z: 0 },
+    age: opts.age || 0,
+    pickupDelay: opts.pickupDelay ?? (thrown ? PICKUP_DELAY_THROW : PICKUP_DELAY_DROP),
+    despawnAfter: opts.despawnAfter ?? ITEM_DESPAWN_SECONDS,
+    thrown,
+  };
+  if (opts.tier !== undefined) entity.tier = opts.tier;
+  return entity;
+}
+
+function dist3(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+// Merge same id entities within ITEM_MERGE_RADIUS, capped at max stack.
+// Mutates and returns the list. The older age wins so despawn is not reset.
+export function mergeItemEntities(list, defs) {
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    if (!a || a.count <= 0) continue;
+    const cap = maxStack(a.id, defs);
+    for (let j = i + 1; j < list.length && a.count < cap; j++) {
+      const b = list[j];
+      if (!b || b.count <= 0 || !sameKind(a, b)) continue;
+      if (dist3(a.pos, b.pos) > ITEM_MERGE_RADIUS) continue;
+      const move = Math.min(cap - a.count, b.count);
+      a.count += move;
+      b.count -= move;
+      a.age = Math.max(a.age, b.age);
+      a.pickupDelay = Math.min(a.pickupDelay, b.pickupDelay);
+    }
+  }
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (!list[i] || list[i].count <= 0) list.splice(i, 1);
   }
   return list;
 }
-export const inPickupBox = (e, pos) =>
-  Math.abs(e.x - pos.x) <= PICKUP_BOX.horizontal &&
-  Math.abs(e.z - pos.z) <= PICKUP_BOX.horizontal &&
-  Math.abs(e.y - pos.y) <= PICKUP_BOX.vertical + 0.5;
-// Advance item entities: gravity, ground rest, merging, despawn, pickup.
-// entities is mutated in place. opts: { inventory, playerPos, groundY }
-// where groundY is a number or (x, z) => y. Pickup only takes what fits
-// in the inventory; the leftover stays in the world. Returns
-// { pickups: [{id, count, meta}], despawned: [...] }.
-export function tickItemEntities(entities, dt, { inventory = null, playerPos = null, groundY = 0 } = {}) {
-  const pickups = [], despawned = [];
-  const groundAt = typeof groundY === 'function' ? groundY : () => groundY;
-  for (let i = entities.length - 1; i >= 0; i--) {
-    const e = entities[i];
-    e.age = (e.age || 0) + dt;
-    if (e.age >= ITEM_DESPAWN_SECONDS) { despawned.push(e); entities.splice(i, 1); continue; }
-    e.vy = (e.vy || 0) - 18 * dt;
-    e.x += (e.vx || 0) * dt; e.y += e.vy * dt; e.z += (e.vz || 0) * dt;
-    e.vx = (e.vx || 0) * Math.pow(0.02, dt);
-    e.vz = (e.vz || 0) * Math.pow(0.02, dt);
-    const g = groundAt(e.x, e.z) + 0.25;
-    if (e.y <= g) { e.y = g; e.vy = 0; }
-  }
-  mergeItemEntities(entities);
-  if (inventory && playerPos) {
-    for (let i = entities.length - 1; i >= 0; i--) {
-      const e = entities[i];
-      if ((e.age || 0) < (e.delay ?? PICKUP_DELAY_DROP)) continue;
-      if (!inPickupBox(e, playerPos)) continue;
-      const left = addItem(inventory, e.id, e.count);
-      const taken = e.count - left;
-      if (taken > 0) pickups.push({ id: e.id, count: taken, meta: e.meta || null });
-      e.count = left;
-      if (e.count <= 0) entities.splice(i, 1);
+
+// Advance item entities by dt seconds.
+// opts: { gravity (default 20, set 0/false to disable),
+//         groundY(pos) -> floor height, or onGround(entity) callback,
+//         merge: true to also merge, defs }
+// Despawns at despawnAfter seconds. Mutates and returns the list.
+export function tickItemEntities(list, dt, opts = {}) {
+  const gravity = opts.gravity === false ? 0 : opts.gravity ?? 20;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    e.age += dt;
+    if (e.age >= (e.despawnAfter ?? ITEM_DESPAWN_SECONDS)) {
+      list.splice(i, 1);
+      continue;
+    }
+    e.pickupDelay = Math.max(0, e.pickupDelay - dt);
+    if (gravity) e.vel.y -= gravity * dt;
+    e.pos.x += e.vel.x * dt;
+    e.pos.y += e.vel.y * dt;
+    e.pos.z += e.vel.z * dt;
+    let floor = null;
+    if (typeof opts.groundY === 'function') floor = opts.groundY(e.pos, e);
+    else if (typeof opts.ground === 'function') floor = opts.ground(e.pos, e);
+    else if (Number.isFinite(opts.groundY)) floor = opts.groundY;
+    if (floor !== null && floor !== undefined && e.pos.y <= floor) {
+      e.pos.y = floor;
+      e.vel.y = 0;
+      e.vel.x *= 0.8;
+      e.vel.z *= 0.8;
+      if (typeof opts.onGround === 'function') opts.onGround(e);
     }
   }
-  return { pickups, despawned };
+  if (opts.merge) mergeItemEntities(list, opts.defs);
+  return list;
 }
 
-// ---------- DOM UI helpers (browser only, no-ops without a document) ----------
-// Slot markup shared by the hotbar and the inventory screen. The count
-// only shows above 1, like Minecraft. Empty slots render empty.
-export function slotHTML(stack, { selected = false, attrs = '', title = '' } = {}) {
-  const def = stack && ITEM_DEFS[stack.id];
-  const icon = def ? (def.icon || '') : '';
-  const name = title || (def ? def.name : '');
-  const cnt = stack && stack.count > 1 ? `<span class="cnt">${stack.count}</span>` : '';
-  return `<div class="slot${selected ? ' sel' : ''}" ${attrs} title="${name}">` +
-    (stack ? `<span class="ic">${icon}</span>${cnt}` : '') + `</div>`;
+// Pick up entities near the player (box: 1 block horizontal, generous
+// vertical) whose pickup delay has passed. Partial pickup: what does not
+// fit stays in the world. defs may be a defs object or { defs, radius }.
+// Returns the total number of items picked up.
+export function pickupItemEntities(list, playerPos, inventory, defs) {
+  const opts = defs && typeof defs === 'object' && ('radius' in defs || 'defs' in defs) ? defs : null;
+  const realDefs = opts ? opts.defs : defs;
+  const radius = opts?.radius ?? 1;
+  let picked = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    if (e.pickupDelay > 0 || e.count <= 0) continue;
+    const dx = Math.abs(e.pos.x - playerPos.x);
+    const dz = Math.abs(e.pos.z - (playerPos.z || 0));
+    const dy = Math.abs(e.pos.y - (playerPos.y || 0));
+    if (dx > radius || dz > radius || dy > 1.5) continue;
+    const leftover = addItem(inventory, e.id, e.count, { defs: realDefs, tier: e.tier });
+    picked += e.count - leftover;
+    e.count = leftover;
+    if (e.count <= 0) list.splice(i, 1);
+  }
+  return picked;
 }
-// Render the 9 hotbar slots into el and wire selection taps. Returns a
-// render() the game calls whenever slots or selection change.
-export function createHotbarUI(el, { getInventory, onSelect } = {}) {
-  if (!el || typeof document === 'undefined') return { render() {} };
-  const render = () => {
-    const inv = getInventory();
-    el.innerHTML = inv.slots.slice(0, HOTBAR_SIZE)
-      .map((st, i) => slotHTML(st, { selected: i === (inv.selected || 0), attrs: `data-slot="${i}"` }))
-      .join('');
+
+// ------------------------------------------------------- voxel / controls
+
+export function blockKey(x, y, z) {
+  if (x && typeof x === 'object') return `${x.x | 0},${x.y | 0},${x.z | 0}`;
+  return `${x | 0},${y | 0},${z | 0}`;
+}
+
+export function parseBlockKey(key) {
+  const [x, y, z] = String(key).split(',').map((n) => parseInt(n, 10) || 0);
+  return { x, y, z };
+}
+
+export function neighbors6(pos) {
+  const { x, y, z } = pos;
+  return [
+    { x: x + 1, y, z }, { x: x - 1, y, z },
+    { x, y: y + 1, z }, { x, y: y - 1, z },
+    { x, y, z: z + 1 }, { x, y, z: z - 1 },
+  ];
+}
+
+// Where a block lands when placing against a hit face.
+// hit: { x, y, z, normal: {x,y,z} } or { pos, normal }.
+export function placementTarget(hit) {
+  if (!hit) return null;
+  const base = hit.pos || hit;
+  const n = hit.normal || { x: 0, y: 1, z: 0 };
+  return { x: base.x + n.x, y: base.y + n.y, z: base.z + n.z };
+}
+
+// Scaffold / bridge helper: the cell under or ahead of the player feet.
+// dir is a horizontal facing vector, snapped to the dominant axis.
+export function scaffoldTarget(feet, dir = { x: 0, z: 0 }) {
+  const cell = { x: Math.floor(feet.x), y: Math.floor(feet.y) - 1, z: Math.floor(feet.z || 0) };
+  if (Math.abs(dir.x || 0) >= Math.abs(dir.z || 0)) cell.x += Math.sign(dir.x || 0);
+  else cell.z += Math.sign(dir.z || 0);
+  return cell;
+}
+
+// True when the viewport is portrait and the game should show a
+// rotate-your-phone block instead of the game. No args: reads window.
+export function portraitBlocked(width, height) {
+  let w = width;
+  let h = height;
+  if (w === undefined && typeof window !== 'undefined') {
+    w = window.innerWidth;
+    h = window.innerHeight;
+  }
+  if (!w || !h) return false;
+  return h > w;
+}
+
+// WASD (+ space/shift) key state. Attach to window by default in browser.
+// Returns { keys:Set, down(code), axis() -> {x,z}, destroy() }.
+export function createKeyState(target) {
+  const el = target || (typeof window !== 'undefined' ? window : null);
+  const keys = new Set();
+  const onDown = (e) => keys.add(e.code);
+  const onUp = (e) => keys.delete(e.code);
+  const onBlur = () => keys.clear();
+  if (el && el.addEventListener) {
+    el.addEventListener('keydown', onDown);
+    el.addEventListener('keyup', onUp);
+    el.addEventListener('blur', onBlur);
+  }
+  return {
+    keys,
+    down: (code) => keys.has(code),
+    axis() {
+      return {
+        x: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
+        z: (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0),
+        jump: keys.has('Space'),
+        sneak: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      };
+    },
+    destroy() {
+      if (el && el.removeEventListener) {
+        el.removeEventListener('keydown', onDown);
+        el.removeEventListener('keyup', onUp);
+        el.removeEventListener('blur', onBlur);
+      }
+      keys.clear();
+    },
   };
-  el.addEventListener('pointerdown', (e) => {
-    const s = e.target.closest?.('[data-slot]');
-    if (s && onSelect) onSelect(+s.dataset.slot);
-  });
-  render();
-  return { render };
 }
-// Render a grid of slots (main inventory, armor, crafting grid, ...)
-// into el. attrsFor(index) supplies data attributes for click handling,
-// which stays in the game because cursor and panel rules are game UI.
-export function createInventoryUI(el, { getStacks, attrsFor = () => '' } = {}) {
-  if (!el || typeof document === 'undefined') return { render() {} };
-  const render = () => {
-    el.innerHTML = getStacks()
-      .map((st, i) => slotHTML(st, { attrs: attrsFor(i, st) })).join('');
+
+// Pointer lock helper. Returns { request, exit, locked() }.
+export function pointerLockHelper(element) {
+  const el = element || (typeof document !== 'undefined' ? document.body : null);
+  return {
+    request() {
+      if (el && el.requestPointerLock) el.requestPointerLock();
+    },
+    exit() {
+      if (typeof document !== 'undefined' && document.exitPointerLock) document.exitPointerLock();
+    },
+    locked() {
+      return typeof document !== 'undefined' && !!document.pointerLockElement;
+    },
   };
-  render();
-  return { render };
 }
+
+// ------------------------------------------------------- compat aliases
+// Names early vendored copies used, kept so games can migrate by syncing.
+export const TICK_SECONDS = 0.05;
+export const PICKUP_DELAY_DROPPED = PICKUP_DELAY_DROP;
+export const PICKUP_DELAY_THROWN = PICKUP_DELAY_THROW;
+export const ITEM_DESPAWN_S = ITEM_DESPAWN_SECONDS;
+export const INVENTORY_SIZE = HOTBAR_SIZE + MAIN_SIZE;
+export const PICKUP_BOX = { horizontal: 1, vertical: 0.5 };
+export function cloneStack(s) { return s ? { ...s } : null; }
+export function hasItemAnywhere(inv, id) { return countItem(inv, id) > 0; }
+export function canFit(inv, id, count = 1, defs) {
+  const cap = maxStack(id, defs);
+  let room = 0;
+  for (let i = 0; i < ARMOR_START; i++) {
+    const s = inv.slots[i];
+    if (!s) room += cap;
+    else if (s.id === id) room += Math.max(0, cap - s.count);
+  }
+  return room >= count;
+}
+export const canAddItem = canFit;
