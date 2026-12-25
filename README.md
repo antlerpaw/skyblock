@@ -21,6 +21,8 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-25: Mascot picker. Tap SKIN to choose an original chibi Live2D-style mascot (Oguri, Pai, Lumina, Tao, Raidenka, Gany, Amiya, Arona, Klee, or none), drawn in code with bobbing and blinking, no copied gacha models and no AI graphics. Choice is saved in your browser.
+
 - 2026-12-25: Minecraft inventory, 1:1. No more preset hotbar items: you
   start with empty hands like Minecraft survival and chop your first tree
   with a fist. Real inventory with 9 hotbar slots, 27 main slots, 4 armor
