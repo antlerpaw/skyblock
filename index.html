@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>PawBlock - Antler &amp; Paw Labs Skyblock</title>
+<meta name="description" content="PawBlock: a tiny skyblock MMO in your browser. Private island, hub, farm, forest, mine, skills, collections, minions that work offline, market and bank. By Antler & Paw Labs.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#79a6ff;font-family:"Courier New",ui-monospace,monospace;user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;inset:0;display:block}
+.hidden{display:none!important}
+/* Minecraft style chrome: gray panels, hard bevels, square corners, pixel text */
+.mc{background:#c6c6c6;border:3px solid;border-color:#fff #555 #555 #fff;box-shadow:inset 0 0 0 2px #8b8b8b;color:#222}
+.mcbtn{background:#6f6f6f;border:2px solid;border-color:#cfcfcf #2b2b2b #2b2b2b #cfcfcf;color:#fff;font:inherit;font-weight:700;text-shadow:2px 2px 0 #3a3a3a;padding:7px 12px;cursor:pointer}
+.mcbtn:hover{background:#7d94c4}.mcbtn:active{border-color:#2b2b2b #cfcfcf #cfcfcf #2b2b2b}
+.mcbtn:disabled{opacity:.45;cursor:default}
+.mcbtn.green{background:#4c8a3f}.mcbtn.green:hover{background:#5da34d}
+.slot{background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737;position:relative;display:flex;align-items:center;justify-content:center}
+.slot .cnt{position:absolute;right:2px;bottom:0;color:#fff;font-weight:700;font-size:13px;text-shadow:2px 2px 0 #222}
+.slot .ic{font-size:24px;line-height:1;filter:drop-shadow(2px 2px 0 #0006)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;color:#fff}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:700;text-shadow:2px 2px 0 #000;opacity:.9}
+#stats{position:absolute;left:10px;top:10px;background:#0009;border:2px solid #fff5;padding:7px 10px;font-weight:700;font-size:15px;text-shadow:2px 2px 0 #000;line-height:1.5}
+#hpbar{width:170px;height:12px;background:#3a0d0d;border:2px solid #000;margin-top:3px}
+#hpfill{height:100%;background:#d33;width:100%}
+#zoneName{color:#ffe45e}
+#sidebar{position:absolute;right:10px;top:10px;background:#000a;padding:9px 11px;min-width:210px;max-width:300px;text-shadow:2px 2px 0 #000}
+#sidebar h3{margin:0 0 6px;color:#ffe45e;font-size:17px;letter-spacing:1px;text-align:center}
+#sidebar .obj{font-size:13px;font-weight:700;line-height:1.45;color:#bbb}
+#sidebar .obj.done{color:#6f6;text-decoration:line-through}
+#sidebar .obj.now{color:#fff}
+#sidebar .obj.now::before{content:"▶ ";color:#ffe45e}
+#toasts{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);text-align:center;width:min(92vw,640px)}
+.toast{background:#000b;color:#fff;font-weight:700;padding:6px 12px;margin-top:5px;text-shadow:2px 2px 0 #000;display:inline-block;clear:both}
+.toast.gold{color:#ffe45e}.toast.good{color:#8f8}
+#prompt{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:#000a;color:#ffe45e;font-weight:700;padding:5px 12px;text-shadow:2px 2px 0 #000}
+#hotbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:3px;pointer-events:auto;background:#0007;padding:4px;border:2px solid #fff6}
+#hotbar .slot{width:52px;height:52px;cursor:pointer}
+#hotbar .slot.sel{outline:3px solid #fff;outline-offset:-1px;z-index:1}
+#topbtns{position:absolute;right:10px;bottom:10px;display:flex;gap:5px;pointer-events:auto}
+#topbtns .mcbtn{padding:8px 10px;font-size:14px}
+#lockHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#000b;color:#fff;font-weight:700;padding:8px 14px;text-shadow:2px 2px 0 #000}
+/* Panels */
+#panelWrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0008}
+#panel{width:min(680px,96vw);max-height:92vh;overflow:auto;padding:12px}
+#panel h2{margin:2px 0 8px;font-size:20px}
+#tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+#tabs .mcbtn{padding:6px 9px;font-size:13px}
+#tabs .mcbtn.on{background:#4c8a3f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:#b5b5b5;border:2px solid;border-color:#e8e8e8 #555 #555 #e8e8e8;padding:9px}
+.card h4{margin:0 0 5px;font-size:15px}
+.card p{margin:3px 0;font-size:13px;line-height:1.45}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bar{height:12px;background:#555;border:2px solid #222;position:relative;margin:4px 0}
+.bar>i{position:absolute;inset:0;background:#58c93f;transform-origin:left}
+.bar.xp>i{background:#7ee83f}
+.invgrid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;max-width:520px}
+.invgrid .slot{aspect-ratio:1}
+.invgrid .slot .nm{position:absolute;left:2px;top:1px;font-size:9px;color:#fff;text-shadow:1px 1px 0 #000;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:5px 6px;border-bottom:2px solid #9a9a9a;text-align:left}
+textarea{width:100%;min-height:64px;font:inherit;font-size:12px;background:#222;color:#8f8;border:2px solid #555;padding:7px}
+.up{color:#1d7a1d;font-weight:700}.down{color:#b02020;font-weight:700}
+.small{font-size:12px;color:#444}
+/* Menu */
+#menu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#3d6fb8cc,#79a6ff88 55%,#00000055);color:#fff;text-align:center;padding:18px;overflow:auto}
+#menu h1{margin:0;font-size:clamp(44px,10vw,84px);letter-spacing:2px;color:#fff;text-shadow:5px 5px 0 #2b4a1e,10px 10px 0 #0007}
+#menu h1 .paw{color:#ffe45e}
+#menu .splash{color:#ffe45e;font-weight:700;text-shadow:2px 2px 0 #000;transform:rotate(-3deg);font-size:17px}
+#menu .box{max-width:620px;padding:14px 16px;text-align:left;font-size:14px;line-height:1.55}
+#menu .big{font-size:20px;padding:12px 42px}
+#offlineNote{color:#ffe45e;font-weight:700;text-shadow:2px 2px 0 #000;max-width:620px}
+/* Touch controls */
+#touch{position:fixed;inset:0;z-index:8;pointer-events:none;display:none}
+body.touch #touch{display:block}
+#joy{position:absolute;left:22px;bottom:86px;width:124px;height:124px;border:3px solid #fff8;background:#0005;border-radius:50%;pointer-events:auto}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;background:#fff9;border:3px solid #0006;border-radius:50%}
+.tbtns{position:absolute;right:16px;bottom:82px;display:grid;grid-template-columns:64px 64px;gap:8px;pointer-events:auto}
+.tbtns button{height:58px;background:#0007;color:#fff;border:2px solid #fff8;font:inherit;font-weight:700;font-size:13px;text-shadow:2px 2px 0 #000}
+.tbtns button:active{background:#4c8a3fcc}
+/* Portrait block, same pattern as Bedwars: landscape only on phones */
+#portraitBlock{position:fixed;inset:0;z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#10233d,#1d4e6b);color:#fff;text-align:center;padding:24px}
+#portraitBlock h2{margin:0;font-size:30px}
+#portraitBlock p{margin:0;font-size:16px;font-weight:700;opacity:.92;max-width:320px;line-height:1.45}
+#portraitBlock svg{width:110px;height:110px;animation:rotatePhone 1.8s ease-in-out infinite}
+@keyframes rotatePhone{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+@media(pointer:coarse) and (orientation:portrait){#portraitBlock{display:flex}}
+@media(max-width:900px){
+ #sidebar{min-width:150px;max-width:44vw;padding:6px 8px}#sidebar h3{font-size:14px}#sidebar .obj{font-size:11px}
+ #stats{font-size:12px;padding:5px 7px}#hpbar{width:110px}
+ #hotbar .slot{width:42px;height:42px}#hotbar .slot .ic{font-size:19px}
+ #toasts{bottom:150px}.toast{font-size:13px}
+ #topbtns{bottom:auto;top:150px;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="cross">+</div>
+  <div id="stats">
+    <div>🪙 <span id="coins">0</span> &nbsp;🏦 <span id="bank">0</span></div>
+    <div id="zoneName">Private Island</div>
+    <div id="hpbar"><div id="hpfill"></div></div>
+    <div id="hpText">100 / 100</div>
+  </div>
+  <div id="sidebar"><h3>🐾 PAWBLOCK</h3><div id="objectives"></div></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="toasts"></div>
+  <div id="lockHint" class="hidden">Click to capture the mouse</div>
+  <div id="hotbar"></div>
+  <div id="topbtns">
+    <button class="mcbtn" data-open="inventory">🎒 Bag</button>
+    <button class="mcbtn" data-open="skills">⭐ Skills</button>
+    <button class="mcbtn" data-open="minions">🤖 Minions</button>
+    <button class="mcbtn" data-open="help">☰ Menu</button>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="tbtns">
+    <button id="tHit">⛏ HIT</button>
+    <button id="tJump">⬆ JUMP</button>
+    <button id="tUse">💬 USE</button>
+    <button id="tPlace">🧱 PLACE</button>
+  </div>
+</div>
+
+<div id="panelWrap" class="hidden"><div id="panel" class="mc"></div></div>
+
+<div id="menu">
+  <h1>PAW<span class="paw">BLOCK</span></h1>
+  <div class="splash">Minions work while you sleep!</div>
+  <div id="offlineNote" class="hidden"></div>
+  <button id="playBtn" class="mcbtn green big">▶ Play</button>
+  <div class="box mc">
+    <b>Your island, your grind.</b> Chop the tree, mine the rock, step through the portal to the Hub,
+    then farm, forest and mine your way up. Skills, collections, three minions that keep working
+    offline, a coin market that moves, and a bank that keeps your purse safe from death.<br><br>
+    <b>Desktop:</b> click captures mouse, WASD move, mouse look, left click break / attack,
+    right click place block, Space jump, Shift sprint, E talk / collect, I bag, F5 camera, Esc cursor.<br>
+    <b>Phone:</b> landscape only. Left joystick, drag right side to look, HIT / JUMP / USE / PLACE buttons.<br><br>
+    <span class="small">Save lives in this browser (localStorage). No account, no server economy.
+    Export a save code from the Save tab to move islands between devices.</span>
+  </div>
+  <button id="resetBtn" class="mcbtn">🗑 Delete save and start over</button>
+  <div style="text-shadow:2px 2px 0 #000;font-weight:700">Antler &amp; Paw Labs · hand built, no AI graphics</div>
+</div>
+
+<div id="portraitBlock" role="alert">
+  <svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5"><rect x="32" y="12" width="36" height="76" rx="6"/><line x1="44" y1="78" x2="56" y2="78"/></svg>
+  <h2>Rotate your phone</h2>
+  <p>PawBlock is landscape only, like Minecraft on phones. Turn your phone sideways to play.</p>
+</div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {
+  ITEMS, RESOURCE_IDS, SKILLS, TOOL_TIERS, ARMOR_TIERS, MINION_DEFS,
+  levelForXp, gainXp, skillStats, collectionTier, tierIndex, canAfford, payCost,
+  minionSeconds, minionCap, minionUpgradeCost, applyMinionTime,
+  marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, deathLoss,
+  OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
+  exportCode, importCode, portraitBlocked, fmt,
+} from './logic.mjs';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const COARSE = matchMedia('(pointer:coarse)').matches || params.has('touch');
+if (COARSE) document.body.classList.add('touch');
+const isPortraitBlocked = () => portraitBlocked({ coarse: COARSE, width: innerWidth, height: innerHeight });
+
+// ---------------- state ----------------
+const SAVE_KEY = 'pawblock-save-v1', POS_KEY = 'pawblock-pos-v1';
+let state;
+try { state = sanitizeState(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); }
+catch { state = freshState(); }
+const offlineSummary = applyMinionTime(state, Date.now());
+let started = false, panelTab = null, selSlot = 0, hp = 100, swing = 0, portalCd = 0;
+const save = () => { state.lastSeen = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} };
+addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+setInterval(() => { if (started) { applyMinionTime(state, Date.now()); save(); refreshHud(); if (panelTab === 'minions' || panelTab === 'market') renderPanel(); } }, 4000);
+
+// tiny procedural sound, no assets
+let AC = null;
+function beep(f, d = 0.08, type = 'square', g = 0.05) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), v = AC.createGain();
+    o.type = type; o.frequency.value = f; v.gain.value = g;
+    o.connect(v).connect(AC.destination); o.start();
+    v.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.stop(AC.currentTime + d);
+  } catch {}
+}
+const sfx = { hit: () => beep(140, .06), pop: () => beep(520, .09, 'sine', .07), coin: () => { beep(880, .07, 'sine', .06); setTimeout(() => beep(1320, .1, 'sine', .06), 60); },
+  level: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .14, 'triangle', .08), i * 90)),
+  hurt: () => beep(90, .15, 'sawtooth', .06), portal: () => beep(300, .3, 'sine', .07) };
+
+function toast(text, cls = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls; el.textContent = text;
+  const wrap = document.createElement('div'); wrap.append(el); $('toasts').append(wrap);
+  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  setTimeout(() => wrap.remove(), 4200);
+}
+
+// ---------------- three setup ----------------
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x79a6ff);
+scene.fog = new THREE.Fog(0x79a6ff, 55, 170);
+const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x5a7a3a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff2cc, 1.6); sun.position.set(40, 70, 25); scene.add(sun);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// procedural 16x16 pixel textures, hand coded palettes, zero AI graphics
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+function tex(palette, painter) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const g = cv.getContext('2d');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    g.fillStyle = painter ? painter(x, y) : palette[Math.floor(rnd() * palette.length)];
+    g.fillRect(x, y, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const TEX = {
+  grass: tex(['#5fae3f', '#54a138', '#6cbb47', '#4c9334']),
+  dirt: tex(['#8a5f3c', '#7a5233', '#96683f', '#6e4a2e']),
+  stone: tex(['#7d7d7d', '#737373', '#888', '#6a6a6a']),
+  cobble: tex(null, (x, y) => ['#6f6f6f', '#838383', '#5c5c5c', '#909090'][((x >> 2) + (y >> 2) * 3 + ((x + y) % 3)) % 4]),
+  log: tex(null, (x) => x % 4 === 0 ? '#4e3a22' : ['#6b4f2e', '#75562f', '#5f4527'][x % 3]),
+  leaves: tex(['#2f7a26', '#358a2c', '#276b20', '#3f9c34']),
+  planks: tex(null, (x, y) => y % 4 === 3 ? '#8a6b3a' : ['#b08d4f', '#a88447', '#bb9757'][(x + y) % 3]),
+  soil: tex(['#4e3520', '#573b24', '#452d1b']),
+  sand: tex(['#dcd29a', '#d3c78d', '#e6ddab']),
+  coalOre: tex(null, () => rnd() < 0.14 ? '#1c1c1c' : ['#7d7d7d', '#737373', '#888'][Math.floor(rnd() * 3)]),
+  ironOre: tex(null, () => rnd() < 0.13 ? '#d8a583' : ['#7d7d7d', '#737373', '#888'][Math.floor(rnd() * 3)]),
+  wheat: tex(['#d9b93a', '#c9a92e', '#e8cc52']),
+  portal: tex(['#7b2ff7', '#9d4dff', '#5e1fc4', '#c77dff']),
+  roof: tex(['#9c3d2e', '#8f3628', '#a84836']),
+};
+const MAT = {};
+for (const [k, t] of Object.entries(TEX)) MAT[k] = new THREE.MeshLambertMaterial({ map: t });
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+function box(mat, x, y, z, sx = 1, sy = 1, sz = 1, parent = scene) {
+  const m = new THREE.Mesh(boxGeo, typeof mat === 'string' ? MAT[mat] : mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); parent.add(m); return m;
+}
+const solid = (color) => new THREE.MeshLambertMaterial({ color });
+function label(text, x, y, z, scale = 1, color = '#ffe45e') {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+  const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 512, 96);
+  g.font = 'bold 44px "Courier New",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#000'; g.fillText(text, 258, 52); g.fillStyle = color; g.fillText(text, 256, 48);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+  s.position.set(x, y, z); s.scale.set(4.6 * scale, 0.86 * scale, 1); scene.add(s); return s;
+}
+
+// ---------------- world: islands ----------------
+const ZONES = {
+  private: { name: 'Private Island', x: 0, z: 0, r: 7, top: 'grass', under: 'dirt' },
+  hub:     { name: 'Hub',            x: 80, z: 0, r: 10, top: 'planks', under: 'stone' },
+  farm:    { name: 'Farm Island',    x: 80, z: 80, r: 9, top: 'grass', under: 'dirt' },
+  forest:  { name: 'Forest Island',  x: 0, z: 80, r: 9, top: 'grass', under: 'dirt' },
+  mine:    { name: 'Mine Island',    x: -80, z: 0, r: 9, top: 'stone', under: 'stone' },
+};
+const inIsland = (z, dx, dz) => Math.abs(dx) <= z.r && Math.abs(dz) <= z.r && Math.abs(dx) + Math.abs(dz) <= z.r * 1.62;
+
+// instanced terrain: one draw call per texture for the whole world
+const cells = {}; // matKey -> [[x,y,z],...]
+const addCell = (mat, x, y, z) => (cells[mat] = cells[mat] || []).push([x, y, z]);
+for (const z of Object.values(ZONES)) {
+  for (let dx = -z.r; dx <= z.r; dx++) for (let dz = -z.r; dz <= z.r; dz++) {
+    if (!inIsland(z, dx, dz)) continue;
+    let top = z.top;
+    if (z === ZONES.farm && Math.abs(dx) <= 6 && dz >= -6 && dz <= 4 && dz % 2 === 0) top = 'soil';
+    if (z === ZONES.hub && (dx === 0 || dz === 0)) top = 'cobble';
+    if (z === ZONES.private && dx === 0 && dz <= 0) top = 'cobble';
+    addCell(top, z.x + dx, -0.5, z.z + dz);
+    // tapered underside, floating island cone
+    const edge = Math.max(Math.abs(dx), Math.abs(dz)) / z.r;
+    const depth = Math.max(1, Math.round((1 - edge) * 5));
+    for (let d = 1; d <= depth; d++)
+      if (d === depth || rnd() > 0.25) addCell(d < 3 ? z.under : 'stone', z.x + dx, -0.5 - d, z.z + dz);
+  }
+}
+for (const [mat, list] of Object.entries(cells)) {
+  const im = new THREE.InstancedMesh(boxGeo, MAT[mat], list.length);
+  const m4 = new THREE.Matrix4();
+  list.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
+  scene.add(im);
+}
+// clouds and far decorative islets
+for (let i = 0; i < 26; i++) {
+  const cl = box(solid(0xffffff), (rnd() - .5) * 300, 26 + rnd() * 14, (rnd() - .5) * 300, 8 + rnd() * 14, 1.2, 5 + rnd() * 7);
+  cl.material = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+}
+for (let i = 0; i < 9; i++) {
+  const x = (rnd() - .5) * 260, z = (rnd() - .5) * 260, y = -6 + rnd() * 10;
+  if (Object.values(ZONES).some((zn) => Math.hypot(zn.x - x, zn.z - z) < 26)) continue;
+  box('grass', x, y, z, 3.4, 1, 3.4); box('dirt', x, y - 1.2, z, 2.2, 1.6, 2.2); box('stone', x, y - 2.8, z, 1, 1.8, 1);
+  box('log', x, y + 1.4, z, .45, 1.9, .45); box('leaves', x, y + 2.9, z, 1.9, 1.6, 1.9);
+}
+// flowers and grass tufts
+for (const z of [ZONES.private, ZONES.farm, ZONES.forest])
+  for (let i = 0; i < 40; i++) {
+    const dx = Math.round((rnd() - .5) * 2 * (z.r - 1)), dz = Math.round((rnd() - .5) * 2 * (z.r - 1));
+    if (!inIsland(z, dx, dz)) continue;
+    box(solid([0xffd93b, 0xff6b9d, 0xffffff, 0x58c93f][i % 4]), z.x + dx + .25, 0.18, z.z + dz + .2, .16, .36, .16);
+  }
+
+// ---------------- portals ----------------
+const portals = [];
+function portal(x, z, to, text) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box('cobble', -1.1, 1.5, 0, .5, 3, .5, g); box('cobble', 1.1, 1.5, 0, .5, 3, .5, g);
+  box('cobble', 0, 3.15, 0, 2.7, .5, .5, g);
+  const p = box('portal', 0, 1.45, 0, 1.7, 2.9, .18, g);
+  p.material = new THREE.MeshBasicMaterial({ map: TEX.portal, transparent: true, opacity: 0.82 });
+  label(text, x, 4.1, z, 0.85);
+  portals.push({ x, z, to, mesh: p });
+}
+portal(0, -6, 'hub', 'HUB PORTAL');
+portal(80, 8.5, 'private', 'YOUR ISLAND');
+portal(72.5, -6, 'farm', 'FARM');
+portal(87.5, -6, 'forest', 'FOREST');
+portal(80, -8.5, 'mine', 'MINE');
+portal(80, 86.5, 'hub', 'HUB');
+portal(0, 87.5, 'hub', 'HUB');
+portal(-80, 7.5, 'hub', 'HUB');
+label('HUB', 80, 7.5, 0, 1.5); label('FARM', 80, 6.5, 80, 1.2);
+label('FOREST', 0, 7, 80, 1.2); label('MINE', -80, 6.5, 0, 1.2);
+label('YOUR ISLAND', 0, 6.5, 0, 1.1);
+
+// hub stalls: little market stands with roofs
+function stall(x, z, roofColor) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box('planks', 0, 0.55, 0, 3.2, 1.1, 1.2, g);
+  for (const sx of [-1.45, 1.45]) box('log', sx, 1.6, 0, .28, 3.2, .28, g);
+  const roof = box(solid(roofColor), 0, 3.35, 0, 3.9, .35, 2.1, g); roof.rotation.z = 0.06;
+}
+stall(76, 3.4, 0x9c3d2e); stall(84, 3.4, 0x2e6b9c); stall(80, -4.6, 0x4c8a3f);
+
+// ---------------- humanoid builder (NPCs, mobs, minions, avatar) ----------------
+function humanoid({ skin = 0xe8b88a, shirt = 0x3a7bd5, pants = 0x3b3b6b, hair = 0x4e3a22, scale = 1 }) {
+  const g = new THREE.Group();
+  const legL = box(solid(pants), -.16, .4, 0, .28, .8, .3, g), legR = box(solid(pants), .16, .4, 0, .28, .8, .3, g);
+  box(solid(shirt), 0, 1.12, 0, .62, .68, .34, g);
+  const armL = box(solid(shirt), -.46, 1.12, 0, .24, .68, .28, g), armR = box(solid(shirt), .46, 1.12, 0, .24, .68, .28, g);
+  box(solid(skin), 0, 1.78, 0, .52, .52, .5, g);
+  box(solid(hair), 0, 2.06, -.03, .56, .14, .54, g);
+  box(solid(0x222222), -.13, 1.8, .26, .09, .12, .03, g); box(solid(0x222222), .13, 1.8, .26, .09, .12, .03, g);
+  g.scale.setScalar(scale);
+  g.userData.parts = { legL, legR, armL, armR };
+  scene.add(g); return g;
+}
+function animateWalk(g, phase, amount = 1) {
+  const p = g.userData.parts; if (!p) return;
+  const s = Math.sin(phase) * 0.65 * amount;
+  p.legL.rotation.x = s; p.legR.rotation.x = -s; p.armL.rotation.x = -s; p.armR.rotation.x = s;
+}
+const hitTargets = [];
+function hitbox(parent, data, w = 0.9, h = 2.1, y = 1.05) {
+  const m = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ visible: false }));
+  m.scale.set(w, h, w); m.position.y = y; m.userData = data; parent.add(m); hitTargets.push(m); return m;
+}
+
+// NPCs
+const npcs = [];
+function npc(x, z, name, tab, look, line) {
+  const g = humanoid(look); g.position.set(x, 0, z); g.rotation.y = 0;
+  label(name, x, 2.75, z, 0.62, '#ffffff');
+  const n = { x, z, name, tab, line, group: g, phase: rnd() * 9 };
+  hitbox(g, { type: 'npc', npc: n });
+  npcs.push(n); return n;
+}
+npc(2.6, 1.6, 'Guide Pawa', 'help', { shirt: 0x4c8a3f, hair: 0x222222 }, 'Chop, mine, portal to the Hub. Your minions never sleep.');
+npc(76, 1.9, 'Merchant', 'shop', { shirt: 0x9c3d2e, hair: 0x777777 }, 'I buy anything. Fair prices, no haggling.');
+npc(84, 1.9, 'Banker', 'bank', { shirt: 0x2e6b9c, hair: 0x111111 }, 'Coins in the bank survive death. Purse coins do not.');
+npc(80, -3.1, 'Market Broker', 'market', { shirt: 0xd9a441, hair: 0x4e3a22 }, 'Prices move every few minutes. Buy low, sell high.');
+
+// minions on the private island
+const minionViews = {};
+const MINION_SPOTS = { cobble: [-3.5, 4.5], wood: [0, 5.2], wheat: [3.5, 4.5] };
+const MINION_LOOK = { cobble: { shirt: 0x777777, skin: 0xbdbdbd }, wood: { shirt: 0x6b4f2e, skin: 0xe8b88a }, wheat: { shirt: 0xd9b93a, skin: 0xe8b88a } };
+for (const [kind, [x, z]] of Object.entries(MINION_SPOTS)) {
+  box('planks', x, 0.12, z, 1.7, .24, 1.7);
+  const g = humanoid({ ...MINION_LOOK[kind], scale: 0.62 });
+  g.position.set(x, 0.24, z);
+  label(MINION_DEFS[kind].name, x, 2.05, z, 0.5, '#aef29a');
+  const view = { kind, x, z, group: g, phase: rnd() * 9 };
+  hitbox(g, { type: 'minion', kind }, 1.5, 2.4, 1.1);
+  minionViews[kind] = view;
+}
+
+// ---------------- resource nodes ----------------
+const nodes = [];
+const NODE_HP = { wood: 6, cobble: 6, wheat: 1, coal: 10, iron: 14 };
+const NODE_RESPAWN = { wood: 14, cobble: 8, wheat: 10, coal: 18, iron: 26 };
+function node(kind, x, z, build) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  build(g);
+  const n = { kind, x, z, group: g, hp: NODE_HP[kind], respawnAt: 0 };
+  const big = kind === 'wood';
+  hitbox(g, { type: 'node', node: n }, big ? 1.7 : 1.15, big ? 4.4 : 1.3, big ? 2.1 : 0.65);
+  nodes.push(n); return n;
+}
+const buildTree = (s = 1) => (g) => {
+  for (let i = 0; i < 3; i++) box('log', 0, .5 + i, 0, .72, 1, .72, g);
+  box('leaves', 0, 3.3, 0, 2.3 * s, 1.5, 2.3 * s, g);
+  box('leaves', 0, 4.35, 0, 1.5 * s, .9, 1.5 * s, g);
+};
+const buildRock = (mat) => (g) => { box(mat, 0, .5, 0, 1, 1, 1, g); box(mat, .28, 1.22, -.15, .55, .5, .55, g); };
+const buildWheat = (g) => {
+  for (let i = 0; i < 5; i++) box('wheat', (rnd() - .5) * .7, .42, (rnd() - .5) * .7, .14, .85, .14, g);
+  box('wheat', 0, .9, 0, .5, .28, .5, g);
+};
+// private island starter nodes
+node('wood', -3.5, -3.5, buildTree(1.15));
+node('cobble', 4.2, -2.5, buildRock('cobble'));
+node('cobble', 5.1, -1.4, buildRock('cobble'));
+// forest: many trees
+for (const [x, z] of [[-5, 76], [-2, 74.5], [2.5, 75], [5.5, 77], [-6, 80], [6, 81], [-4, 84], [0, 85.5], [4.5, 84.5], [-1.5, 80.5]])
+  node('wood', x, z, buildTree(0.9 + rnd() * 0.35));
+// farm: wheat rows on soil
+for (let dx = -6; dx <= 6; dx += 2) for (const dz of [-6, -4, -2, 0, 2, 4])
+  node('wheat', 80 + dx, 80 + dz, buildWheat);
+// mine: cobble, coal, iron
+for (const [x, z] of [[-86, -4], [-84, -6], [-76, -5], [-74.5, -2], [-85, 3], [-75, 4]]) node('cobble', x, z, buildRock('cobble'));
+for (const [x, z] of [[-83, -3], [-77, -6.5], [-86, 0.5], [-74, 1.5], [-80, -7]]) node('coal', x, z, buildRock('coalOre'));
+for (const [x, z] of [[-82, -6], [-76.5, -1], [-84.5, 5.5]]) node('iron', x, z, buildRock('ironOre'));
+// a few cobble nodes in the forest and wheat in the hub garden, for variety
+node('cobble', 3, 87, buildRock('cobble')); node('wheat', 74, 6.5, buildWheat); node('wheat', 86, 6.5, buildWheat);
+
+// ---------------- mobs ----------------
+const mobs = [];
+function mob(kind, zone, x, z) {
+  let g, hpMax, dmg, speed;
+  if (kind === 'zombie') {
+    g = humanoid({ skin: 0x5da34d, shirt: 0x2e5a6b, pants: 0x3b3b3b, hair: 0x1e3a1e });
+    g.userData.parts.armL.rotation.x = -1.4; g.userData.parts.armR.rotation.x = -1.4;
+    hpMax = 34; dmg = 7; speed = 1.7;
+  } else {
+    g = new THREE.Group(); scene.add(g);
+    box(solid(0x2b2b33), 0, .55, 0, 1.15, .7, 1.5, g);
+    box(solid(0x3a3a44), 0, .62, .95, .62, .55, .55, g);
+    box(solid(0xff2222), -.16, .72, 1.24, .12, .12, .04, g); box(solid(0xff2222), .16, .72, 1.24, .12, .12, .04, g);
+    for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const leg = box(solid(0x2b2b33), sx * .85, .42, -.55 + i * .38, .7, .09, .09, g);
+      leg.rotation.z = sx * 0.5;
+    }
+    hpMax = 24; dmg = 5; speed = 2.5;
+  }
+  g.position.set(x, 0, z);
+  const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x58c93f, depthTest: false }));
+  bar.scale.set(1.1, .14, 1); bar.position.y = kind === 'zombie' ? 2.45 : 1.35; g.add(bar);
+  const m = { kind, zone, group: g, bar, hp: hpMax, hpMax, dmg, speed, home: [x, z], phase: rnd() * 9,
+    wanderAt: 0, tx: x, tz: z, attackCd: 0, respawnAt: 0, kx: 0, kz: 0 };
+  hitbox(g, { type: 'mob', mob: m }, 1.25, kind === 'zombie' ? 2.1 : 1.2, kind === 'zombie' ? 1.05 : 0.6);
+  mobs.push(m); return m;
+}
+mob('zombie', 'mine', -84, -1); mob('zombie', 'mine', -76, 2); mob('zombie', 'mine', -80, -5);
+mob('spider', 'forest', -4, 78); mob('spider', 'forest', 4, 82); mob('spider', 'forest', 0, 75.5);
+mob('zombie', 'farm', 86, 76);
+
+// ---------------- placed blocks (building on your island) ----------------
+const placedMeshes = new Map();
+const placedKey = (x, y, z) => `${x},${y},${z}`;
+const PLACE_MAT = { dirt: 'dirt', cobble: 'cobble', planks: 'planks', wood: 'log' };
+function drawPlaced(b) {
+  const m = box(PLACE_MAT[b.id], b.x + .5, b.y + .5, b.z + .5);
+  m.userData = { type: 'placed', block: b };
+  hitTargets.push(m); placedMeshes.set(placedKey(b.x, b.y, b.z), m);
+}
+state.placed.forEach(drawPlaced);
+function groundHeightAt(x, z, feetY) {
+  let ground = -Infinity;
+  for (const zn of Object.values(ZONES))
+    if (inIsland(zn, Math.round(x - zn.x), Math.round(z - zn.z)) &&
+        Math.abs(x - zn.x) <= zn.r + .5 && Math.abs(z - zn.z) <= zn.r + .5) ground = Math.max(ground, 0);
+  const cx = Math.floor(x), cz = Math.floor(z);
+  for (let y = Math.floor(feetY) + 1; y >= 0; y--)
+    if (placedMeshes.has(placedKey(cx, y, cz)) && y + 1 <= feetY + 0.62) { ground = Math.max(ground, y + 1); break; }
+  return ground;
+}
+
+// ---------------- player ----------------
+const player = { pos: new THREE.Vector3(0, 0, 3.2), velY: 0, yaw: 0, pitch: -0.08, zone: 'private', tpp: false, onGround: true };
+try {
+  const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+  if (p && [p.x, p.y, p.z].every(Number.isFinite)) { player.pos.set(p.x, Math.max(0, p.y), p.z); player.yaw = p.yaw || 0; }
+} catch {}
+const avatar = humanoid({ shirt: 0xff8fb3, hair: 0xffd93b, pants: 0x7b2ff7 });
+avatar.visible = false;
+const hand = box(solid(0xe8b88a), .55, -.5, -1, .16, .42, .16, camera);
+hand.rotation.x = 0.5; scene.add(camera);
+const toolInHand = box('log', .58, -.28, -1.05, .09, .5, .09, camera);
+toolInHand.rotation.x = 0.9;
+const zoneAt = (x, z) => Object.entries(ZONES).find(([, zn]) => Math.hypot(x - zn.x, z - zn.z) < zn.r + 4)?.[0] || player.zone;
+
+function refreshHud() {
+  $('coins').textContent = fmt(state.coins);
+  $('bank').textContent = fmt(state.bank);
+  $('zoneName').textContent = ZONES[player.zone].name;
+  const maxHp = skillStats(state.skills).maxHp;
+  hp = Math.min(hp, maxHp);
+  $('hpfill').style.width = Math.max(0, hp / maxHp * 100) + '%';
+  $('hpText').textContent = `${Math.ceil(hp)} / ${maxHp} HP`;
+  const nowIdx = objectiveIndex(state);
+  $('objectives').innerHTML = OBJECTIVES.map((o, i) =>
+    `<div class="obj ${o.check(state) ? 'done' : i === nowIdx ? 'now' : ''}">${o.check(state) ? '✔ ' : ''}${o.text}</div>`).join('') +
+    `<div class="obj" style="color:#ffe45e;margin-top:5px">🪙 Purse ${fmt(state.coins)} · Bank ${fmt(state.bank)}</div>`;
+  renderHotbar();
+}
+const HOTBAR = ['tool', 'dirt', 'planks', 'cobble', 'wood', 'wheat', 'coal', 'iron', 'bone'];
+function renderHotbar() {
+  const tool = TOOL_TIERS[tierIndex(TOOL_TIERS, state.tools)];
+  $('hotbar').innerHTML = HOTBAR.map((id, i) => {
+    const icon = id === 'tool' ? '⛏️' : ITEMS[id].icon;
+    const cnt = id === 'tool' ? '' : `<span class="cnt">${state.inventory[id] || 0}</span>`;
+    const title = id === 'tool' ? tool.name : ITEMS[id].name;
+    return `<div class="slot ${i === selSlot ? 'sel' : ''}" data-slot="${i}" title="${title}"><span class="ic">${icon}</span>${cnt}</div>`;
+  }).join('');
+}
+$('hotbar').addEventListener('pointerdown', (e) => {
+  const s = e.target.closest('[data-slot]'); if (s) { selSlot = +s.dataset.slot; renderHotbar(); }
+});
+
+// ---------------- progression actions ----------------
+function give(itemId, count, { collection = true, xp = true } = {}) {
+  state.inventory[itemId] = (state.inventory[itemId] || 0) + count;
+  if (collection) {
+    const before = collectionTier(state.collections[itemId] || 0).tier;
+    state.collections[itemId] = (state.collections[itemId] || 0) + count;
+    const after = collectionTier(state.collections[itemId]).tier;
+    if (after > before) { toast(`📚 ${ITEMS[itemId].name} collection tier ${after}!`, 'gold'); sfx.level(); }
+  }
+  const def = ITEMS[itemId];
+  if (xp && def.skill && def.xp) gainSkill(def.skill, def.xp * count);
+}
+function gainSkill(skill, amount) {
+  const r = gainXp(state.skills[skill], amount);
+  state.skills[skill] = r.xp;
+  if (r.leveledUp) { toast(`⭐ ${skill[0].toUpperCase() + skill.slice(1)} level ${r.level}!`, 'gold'); sfx.level(); }
+}
+function checkObjectiveToast(prevId) {
+  const now = currentObjective(state);
+  if (now.id !== prevId) toast(`🎯 Objective done! Next: ${now.text}`, 'good');
+}
+function collectMinion(kind) {
+  const m = state.minions[kind];
+  applyMinionTime(state, Date.now());
+  if (!m.stored) { toast(`${MINION_DEFS[kind].name} storage is empty. It makes 1 ${ITEMS[MINION_DEFS[kind].item].name} every ${minionSeconds(kind, m.tier)}s.`); return; }
+  const prev = currentObjective(state).id;
+  give(MINION_DEFS[kind].item, m.stored);
+  toast(`🤖 Collected ${m.stored} ${ITEMS[MINION_DEFS[kind].item].name} from ${MINION_DEFS[kind].name}`, 'good');
+  state.stats.minionCollected += m.stored; m.stored = 0; m.carry = 0;
+  sfx.pop(); save(); refreshHud(); checkObjectiveToast(prev);
+  if (panelTab) renderPanel();
+}
+function teleport(zoneId) {
+  const zn = ZONES[zoneId];
+  const prev = currentObjective(state).id;
+  player.pos.set(zn.x, 0, zn.z + (zoneId === 'private' ? 3.2 : 5.5));
+  player.yaw = 0; player.velY = 0; player.zone = zoneId; portalCd = 2.5;
+  if (zoneId === 'hub') state.flags.visitedHub = true;
+  sfx.portal(); toast(`🌀 ${zn.name}`);
+  save(); refreshHud(); checkObjectiveToast(prev);
+}
+function die(reason) {
+  const loss = deathLoss(state.coins);
+  state.coins -= loss; state.stats.deaths++;
+  hp = skillStats(state.skills).maxHp;
+  player.pos.set(0, 0, 3.2); player.yaw = 0; player.velY = 0; player.zone = 'private'; portalCd = 2;
+  toast(`💀 ${reason} Lost ${loss} purse coins. Bank coins are safe.`, 'gold');
+  sfx.hurt(); save(); refreshHud();
+}
+
+// ---------------- hitting, placing, interacting ----------------
+const raycaster = new THREE.Raycaster();
+function centerHit() {
+  raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+  raycaster.far = 6.5;
+  const hits = raycaster.intersectObjects(hitTargets.filter((t) => {
+    let o = t; while (o) { if (!o.visible) return false; o = o.parent; } return true;
+  }), false);
+  return hits[0] || null;
+}
+function hitAction() {
+  if (!started || panelTab || isPortraitBlocked()) return;
+  swing = 1; sfx.hit();
+  const hit = centerHit(); if (!hit) return;
+  const d = hit.object.userData;
+  const tool = TOOL_TIERS[tierIndex(TOOL_TIERS, state.tools)];
+  if (d.type === 'node') {
+    const n = d.node;
+    if (n.kind === 'iron' && tool.power < 3) { toast('⛏ Iron ore needs Stone Tools or better. See the Merchant in the Hub.'); return; }
+    if (n.kind === 'coal' && tool.power < 2) { toast('⛏ Coal needs Wooden Tools or better.'); return; }
+    n.hp -= tool.power;
+    n.group.position.x = n.x + (rnd() - .5) * .12;
+    setTimeout(() => { n.group.position.x = n.x; }, 70);
+    if (n.hp > 0) return;
+    const prev = currentObjective(state).id;
+    let drops = 1 + (rnd() < skillStats(state.skills).fortune ? 1 : 0);
+    if (n.kind === 'wood') drops += 1;
+    if (n.kind === 'wheat') drops += rnd() < 0.5 ? 1 : 0;
+    give(n.kind, drops);
+    toast(`${ITEMS[n.kind].icon} +${drops} ${ITEMS[n.kind].name}`);
+    sfx.pop();
+    n.group.visible = false; n.respawnAt = performance.now() / 1000 + NODE_RESPAWN[n.kind]; n.hp = NODE_HP[n.kind];
+    save(); refreshHud(); checkObjectiveToast(prev);
+  } else if (d.type === 'mob') {
+    const m = d.mob;
+    if (m.respawnAt) return;
+    const dmg = tool.damage + skillStats(state.skills).damageBonus;
+    m.hp -= dmg; sfx.hurt();
+    const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+    m.kx += dir.x * 5; m.kz += dir.z * 5;
+    toast(`⚔ Hit ${m.kind} for ${dmg} (${Math.max(0, Math.ceil(m.hp))} HP left)`);
+    if (m.hp <= 0) {
+      const loot = m.kind === 'zombie' ? 'bone' : 'string';
+      const coins = 3 + Math.floor(rnd() * 7);
+      give(loot, 1 + (rnd() < 0.4 ? 1 : 0), { xp: false });
+      state.coins += coins; state.stats.kills++;
+      gainSkill('combat', m.kind === 'zombie' ? 14 : 11);
+      toast(`💰 ${m.kind} down! +${coins} coins, ${ITEMS[loot].name} looted`, 'good');
+      sfx.coin();
+      m.group.visible = false; m.respawnAt = performance.now() / 1000 + 22; m.hp = m.hpMax;
+      m.group.position.set(m.home[0], 0, m.home[1]);
+      save(); refreshHud();
+    }
+  } else if (d.type === 'placed') {
+    const b = d.block, key = placedKey(b.x, b.y, b.z);
+    state.placed = state.placed.filter((p) => placedKey(p.x, p.y, p.z) !== key);
+    const mesh = placedMeshes.get(key); scene.remove(mesh); placedMeshes.delete(key);
+    hitTargets.splice(hitTargets.indexOf(mesh), 1);
+    state.inventory[b.id] = (state.inventory[b.id] || 0) + 1;
+    toast(`${ITEMS[b.id].icon} Picked up ${ITEMS[b.id].name}`); sfx.pop(); save(); refreshHud();
+  } else if (d.type === 'npc') interactNpc(d.npc);
+  else if (d.type === 'minion') collectMinion(d.kind);
+}
+function placeAction() {
+  if (!started || panelTab || isPortraitBlocked()) return;
+  const id = HOTBAR[selSlot];
+  if (!['dirt', 'planks', 'cobble', 'wood'].includes(id)) { toast('🧱 Select a block in the hotbar first (dirt, planks, cobble, log).'); return; }
+  if (player.zone !== 'private') { toast('🧱 You can only build on your Private Island.'); return; }
+  if (!(state.inventory[id] > 0)) { toast(`🧱 No ${ITEMS[id].name} left. Gather or buy more.`); return; }
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const cx = Math.floor(player.pos.x + fx * 1.6), cz = Math.floor(player.pos.z + fz * 1.6);
+  let y = Math.max(0, Math.floor(player.pos.y));
+  while (placedMeshes.has(placedKey(cx, y, cz)) && y < 12) y++;
+  if (y >= 12) { toast('🧱 That stack is tall enough.'); return; }
+  const b = { x: cx, y, z: cz, id };
+  state.placed.push(b); drawPlaced(b);
+  state.inventory[id]--; swing = 1; sfx.pop(); save(); refreshHud();
+}
+function nearestInteract() {
+  let best = null, bestD = 3.6;
+  for (const n of npcs) { const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z); if (d < bestD) { bestD = d; best = { kind: 'npc', npc: n, text: `E: Talk to ${n.name}` }; } }
+  for (const [kind, v] of Object.entries(minionViews)) { const d = Math.hypot(player.pos.x - v.x, player.pos.z - v.z); if (d < bestD) { bestD = d; best = { kind: 'minion', minion: kind, text: `E: Collect ${MINION_DEFS[kind].name} (${state.minions[kind].stored} stored)` }; } }
+  return best;
+}
+function interactNpc(n) { toast(`💬 ${n.name}: ${n.line}`); openPanel(n.tab); }
+function useAction() {
+  const near = nearestInteract();
+  if (!near) { toast('Nothing to use here. Walk up to an NPC or a minion.'); return; }
+  if (near.kind === 'npc') interactNpc(near.npc); else collectMinion(near.minion);
+}
+
+// ---------------- panels (Minecraft gray UI) ----------------
+const TABS = [['inventory', '🎒 Bag'], ['skills', '⭐ Skills'], ['minions', '🤖 Minions'], ['shop', '🛒 Merchant'],
+  ['market', '📈 Market'], ['bank', '🏦 Bank'], ['save', '💾 Save'], ['help', '☰ Menu']];
+const costText = (cost) => !cost ? 'Owned' :
+  [cost.coins ? `🪙${cost.coins}` : '', ...Object.entries(cost.items || {}).map(([id, n]) => `${ITEMS[id].icon}${n}`)].join(' ');
+function openPanel(tab) {
+  panelTab = tab; $('panelWrap').classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+  renderPanel();
+}
+function closePanel() { panelTab = null; $('panelWrap').classList.add('hidden'); }
+document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.open)));
+
+function renderPanel() {
+  if (!panelTab) return;
+  const now = Date.now();
+  let body = '';
+  if (panelTab === 'inventory') {
+    const tool = TOOL_TIERS[tierIndex(TOOL_TIERS, state.tools)];
+    const armor = ARMOR_TIERS[tierIndex(ARMOR_TIERS, state.armor)];
+    body = `<h2>🎒 Bag</h2>
+      <p><b>Tools:</b> ${tool.name} (break power ${tool.power}, damage ${tool.damage})<br>
+      <b>Armor:</b> ${armor.name} (defense ${armor.defense})<br>
+      <b>Purse:</b> 🪙 ${fmt(state.coins)} &nbsp; <b>Bank:</b> 🏦 ${fmt(state.bank)}</p>
+      <div class="invgrid">${RESOURCE_IDS.map((id) =>
+        `<div class="slot" title="${ITEMS[id].name}"><span class="nm">${ITEMS[id].name}</span><span class="ic">${ITEMS[id].icon}</span><span class="cnt">${state.inventory[id] || 0}</span></div>`).join('')}
+      </div>
+      <p class="row"><button class="mcbtn" data-act="craft-planks" ${(state.inventory.wood || 0) < 1 ? 'disabled' : ''}>Craft 4 Paw Planks (1 Oak Log)</button>
+      <span class="small">Select a block in the hotbar and right click / PLACE to build on your island. Click a placed block to pick it back up.</span></p>`;
+  } else if (panelTab === 'skills') {
+    const stats = skillStats(state.skills);
+    body = `<h2>⭐ Skills and Collections</h2>
+      <p class="small">Max HP ${stats.maxHp} · damage bonus +${stats.damageBonus} · speed +${Math.round(stats.speedBonus * 100)}% · fortune ${Math.round(stats.fortune * 100)}% bonus drop chance</p>
+      <div class="grid">${SKILLS.map((s) => {
+        const l = levelForXp(state.skills[s]);
+        return `<div class="card"><h4>${{ mining: '⛏️', farming: '🌾', foraging: '🪓', combat: '⚔️' }[s]} ${s[0].toUpperCase() + s.slice(1)} <b>Lv ${l.level}</b></h4>
+          <div class="bar xp"><i style="transform:scaleX(${l.need ? l.into / l.need : 1})"></i></div>
+          <p>${l.need ? `${l.into} / ${l.need} XP to level ${l.level + 1}` : 'MAX LEVEL'}</p></div>`;
+      }).join('')}</div>
+      <h3>Collections (gathered, not bought)</h3>
+      <div class="grid">${RESOURCE_IDS.filter((id) => ITEMS[id].skill).map((id) => {
+        const c = state.collections[id] || 0, t = collectionTier(c);
+        return `<div class="card"><h4>${ITEMS[id].icon} ${ITEMS[id].name}</h4>
+          <p>${fmt(c)} collected · tier ${t.tier}${t.next ? ` · next at ${t.next}` : ' · MAX'}</p>
+          <div class="bar"><i style="transform:scaleX(${t.progress})"></i></div></div>`;
+      }).join('')}</div>`;
+  } else if (panelTab === 'minions') {
+    applyMinionTime(state, now);
+    body = `<h2>🤖 Minions</h2><p class="small">Minions produce on your island while you play and while you are away.
+      Storage caps stop them, so collect often. Offline progress is counted from real time when you return.</p>
+      <div class="grid">${Object.entries(MINION_DEFS).map(([kind, def]) => {
+        const m = state.minions[kind], up = minionUpgradeCost(kind, m.tier);
+        return `<div class="card"><h4>${def.icon} ${def.name} · Tier ${['I', 'II', 'III'][m.tier - 1]}</h4>
+          <p>Stored: <b>${m.stored} / ${minionCap(m.tier)}</b> ${ITEMS[def.item].name}<br>
+          Speed: 1 every ${minionSeconds(kind, m.tier)}s</p>
+          <div class="bar"><i style="transform:scaleX(${m.stored / minionCap(m.tier)})"></i></div>
+          <p class="row"><button class="mcbtn green" data-act="collect" data-kind="${kind}" ${m.stored ? '' : 'disabled'}>Collect</button>
+          ${up ? `<button class="mcbtn" data-act="upgrade-minion" data-kind="${kind}" ${canAfford(state, up) ? '' : 'disabled'}>Upgrade: ${costText(up)}</button>` : '<b>MAX TIER</b>'}</p></div>`;
+      }).join('')}</div>`;
+  } else if (panelTab === 'shop') {
+    const ti = tierIndex(TOOL_TIERS, state.tools), ai = tierIndex(ARMOR_TIERS, state.armor);
+    body = `<h2>🛒 Merchant</h2><p class="small">Fixed NPC prices. The Market Broker sometimes pays more, sometimes less.</p>
+      <table><tr><th>Item</th><th>You have</th><th>Sell price</th><th></th></tr>
+      ${RESOURCE_IDS.map((id) => `<tr><td>${ITEMS[id].icon} ${ITEMS[id].name}</td><td>${state.inventory[id] || 0}</td>
+        <td>🪙 ${ITEMS[id].npc} each</td>
+        <td><button class="mcbtn" data-act="sell-npc" data-id="${id}" data-n="1" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell 1</button>
+        <button class="mcbtn" data-act="sell-npc" data-id="${id}" data-n="all" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell all</button></td></tr>`).join('')}
+      </table>
+      <h3>Gear progression</h3><div class="grid">
+      ${TOOL_TIERS.slice(1).map((t, i) => `<div class="card"><h4>⛏️ ${t.name}</h4>
+        <p>Break power ${t.power} · damage ${t.damage}</p>
+        ${i + 1 <= ti ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-tool" data-id="${t.id}" ${i + 1 === ti + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
+      ${ARMOR_TIERS.slice(1).map((t, i) => `<div class="card"><h4>🛡️ ${t.name}</h4>
+        <p>Defense ${t.defense} (less mob damage)</p>
+        ${i + 1 <= ai ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-armor" data-id="${t.id}" ${i + 1 === ai + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
+      </div>`;
+  } else if (panelTab === 'market') {
+    body = `<h2>📈 Market</h2><p class="small">Prices drift every few minutes, same clock for everyone, no server needed.
+      Buying costs a little over the listed price. Watch the arrows.</p>
+      <table><tr><th>Item</th><th>Price</th><th>Trend</th><th>You have</th><th>Trade</th></tr>
+      ${RESOURCE_IDS.map((id) => {
+        const p = marketPrice(id, now), tr = marketTrend(id, now);
+        return `<tr><td>${ITEMS[id].icon} ${ITEMS[id].name}</td><td>🪙 ${p.toFixed(1)}</td>
+          <td class="${tr}">${tr === 'up' ? '▲ rising' : tr === 'down' ? '▼ falling' : '● flat'}</td>
+          <td>${state.inventory[id] || 0}</td>
+          <td><button class="mcbtn" data-act="sell-market" data-id="${id}" data-n="1" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell 1</button>
+          <button class="mcbtn" data-act="sell-market" data-id="${id}" data-n="all" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell all</button>
+          <button class="mcbtn" data-act="buy-market" data-id="${id}" ${state.coins >= buyCost(id, 1, now) ? '' : 'disabled'}>Buy 1 (${buyCost(id, 1, now)})</button></td></tr>`;
+      }).join('')}</table>`;
+  } else if (panelTab === 'bank') {
+    body = `<h2>🏦 Bank</h2>
+      <p>Purse: <b>🪙 ${fmt(state.coins)}</b> (death takes 10% of this)<br>Bank: <b>🏦 ${fmt(state.bank)}</b> (always safe)</p>
+      <p class="row">Deposit:
+        ${[10, 100, 1000].map((n) => `<button class="mcbtn" data-act="deposit" data-n="${n}" ${state.coins ? '' : 'disabled'}>${n}</button>`).join('')}
+        <button class="mcbtn green" data-act="deposit" data-n="all" ${state.coins ? '' : 'disabled'}>All</button></p>
+      <p class="row">Withdraw:
+        ${[10, 100, 1000].map((n) => `<button class="mcbtn" data-act="withdraw" data-n="${n}" ${state.bank ? '' : 'disabled'}>${n}</button>`).join('')}
+        <button class="mcbtn" data-act="withdraw" data-n="all" ${state.bank ? '' : 'disabled'}>All</button></p>`;
+  } else if (panelTab === 'save') {
+    body = `<h2>💾 Save</h2>
+      <p class="small">Progress auto saves in this browser. Copy this code to move your island to another
+      device or browser. Anyone with the code can load it, and a local save can be edited: this is a cozy
+      island game, not a bank vault.</p>
+      <textarea id="exportBox" readonly>${exportCode(state)}</textarea>
+      <p class="row"><button class="mcbtn" data-act="copy-save">Copy save code</button></p>
+      <h3>Import</h3>
+      <textarea id="importBox" placeholder="Paste a PAWBLOCK1. save code here"></textarea>
+      <p class="row"><button class="mcbtn green" data-act="import-save">Load this save</button>
+      <button class="mcbtn" data-act="reset-save">Delete save and restart</button></p>`;
+  } else {
+    body = `<h2>☰ PawBlock Menu</h2>
+      <p><b>Objective:</b> ${currentObjective(state).text}</p>
+      <p class="row"><b>Fast travel:</b>
+        ${Object.entries(ZONES).map(([id, zn]) => `<button class="mcbtn" data-act="travel" data-id="${id}">${zn.name}</button>`).join('')}</p>
+      <p><b>Desktop:</b> click captures mouse · WASD · mouse look · left click break / attack · right click place block ·
+      Space jump · Shift sprint · E talk / collect · I bag · F5 first / third person · Esc cursor<br>
+      <b>Phone:</b> landscape only · joystick · drag right side to look · HIT / JUMP / USE / PLACE</p>
+      <p class="small">Zones: Private Island (tree, rock, minions, building), Hub (Merchant, Banker, Market Broker, portals),
+      Farm (wheat), Forest (trees, spiders), Mine (cobble, coal, iron, zombies). Iron needs Stone Tools, coal needs Wooden Tools.
+      Death and falling into the void cost 10% of purse coins. Banked coins are safe.</p>
+      <p class="small">Stats: kills ${state.stats.kills} · deaths ${state.stats.deaths} · items sold ${state.stats.sold} ·
+      minion items collected ${state.stats.minionCollected}</p>`;
+  }
+  $('panel').innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div id="tabs">${TABS.map(([id, label]) => `<button class="mcbtn ${id === panelTab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('')}</div>
+      <button class="mcbtn" data-act="close">✖ Close</button>
+    </div>${body}`;
+}
+
+$('panel').addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { panelTab = tab.dataset.tab; renderPanel(); return; }
+  const btn = e.target.closest('[data-act]'); if (!btn || btn.disabled) return;
+  const act = btn.dataset.act, id = btn.dataset.id, now = Date.now();
+  const prev = currentObjective(state).id;
+  if (act === 'close') closePanel();
+  else if (act === 'travel') { closePanel(); teleport(id); }
+  else if (act === 'craft-planks' && (state.inventory.wood || 0) >= 1) {
+    state.inventory.wood--; state.inventory.planks = (state.inventory.planks || 0) + 4; sfx.pop();
+  } else if (act === 'collect') collectMinion(btn.dataset.kind);
+  else if (act === 'upgrade-minion') {
+    const m = state.minions[btn.dataset.kind], cost = minionUpgradeCost(btn.dataset.kind, m.tier);
+    if (cost && payCost(state, cost)) { m.tier++; toast(`🤖 ${MINION_DEFS[btn.dataset.kind].name} upgraded to tier ${['I', 'II', 'III'][m.tier - 1]}!`, 'gold'); sfx.level(); }
+  } else if (act === 'sell-npc' || act === 'sell-market') {
+    const have = state.inventory[id] || 0;
+    const n = btn.dataset.n === 'all' ? have : Math.min(1, have);
+    if (n > 0) {
+      const value = sellValue(id, n, now, act === 'sell-market' ? 'market' : 'npc');
+      state.inventory[id] -= n; state.coins += value; state.stats.sold += n;
+      toast(`🪙 Sold ${n} ${ITEMS[id].name} for ${value} coins`, 'good'); sfx.coin();
+    }
+  } else if (act === 'buy-market') {
+    const cost = buyCost(id, 1, now);
+    if (state.coins >= cost) { state.coins -= cost; state.inventory[id] = (state.inventory[id] || 0) + 1; sfx.coin(); }
+  } else if (act === 'buy-tool') {
+    const t = TOOL_TIERS.find((x) => x.id === id);
+    if (t && payCost(state, t.cost)) { state.tools = id; toast(`⛏️ ${t.name} equipped! Break power ${t.power}.`, 'gold'); sfx.level(); }
+  } else if (act === 'buy-armor') {
+    const t = ARMOR_TIERS.find((x) => x.id === id);
+    if (t && payCost(state, t.cost)) { state.armor = id; toast(`🛡️ ${t.name} equipped! Defense ${t.defense}.`, 'gold'); sfx.level(); }
+  } else if (act === 'deposit') {
+    const n = bankDeposit(state, btn.dataset.n === 'all' ? state.coins : +btn.dataset.n);
+    if (n > 0) { state.stats.banked += n; toast(`🏦 Deposited ${n} coins. Safe from death.`, 'good'); sfx.coin(); }
+  } else if (act === 'withdraw') {
+    const n = bankWithdraw(state, btn.dataset.n === 'all' ? state.bank : +btn.dataset.n);
+    if (n > 0) { toast(`🪙 Withdrew ${n} coins.`); sfx.coin(); }
+  } else if (act === 'copy-save') {
+    const box = $('exportBox'); box.select();
+    navigator.clipboard?.writeText(box.value).then(() => toast('💾 Save code copied.', 'good'), () => toast('Select the code and copy it manually.'));
+    return;
+  } else if (act === 'import-save') {
+    const loaded = importCode($('importBox').value);
+    if (!loaded) { toast('That save code does not look valid.'); return; }
+    state = loaded;
+    for (const [key, mesh] of placedMeshes) { scene.remove(mesh); hitTargets.splice(hitTargets.indexOf(mesh), 1); }
+    placedMeshes.clear(); state.placed.forEach(drawPlaced);
+    hp = skillStats(state.skills).maxHp;
+    closePanel(); teleport('private');
+    toast('💾 Save loaded. Welcome back to your island.', 'good');
+  } else if (act === 'reset-save') {
+    if (!confirm('Delete this island save and start over?')) return;
+    localStorage.removeItem(SAVE_KEY); localStorage.removeItem(POS_KEY); location.reload(); return;
+  }
+  save(); refreshHud(); checkObjectiveToast(prev);
+  if (panelTab) renderPanel();
+});
+$('panelWrap').addEventListener('pointerdown', (e) => { if (e.target === $('panelWrap')) closePanel(); });
+
+// ---------------- controls ----------------
+const keys = {};
+let joyVec = { x: 0, y: 0 }, touchJump = false;
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (!started) return;
+  if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 9) { selSlot = n - 1; renderHotbar(); } }
+  if (e.code === 'KeyE' && !panelTab) useAction();
+  if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); panelTab ? closePanel() : openPanel('inventory'); }
+  if (e.code === 'KeyF5' || e.code === 'KeyV') { e.preventDefault(); player.tpp = !player.tpp; toast(player.tpp ? '🎥 Third person' : '🎥 First person'); }
+  if (e.code === 'Escape' && panelTab) closePanel();
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('wheel', (e) => {
+  if (!started || panelTab) return;
+  selSlot = (selSlot + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length; renderHotbar();
+});
+const canvas = $('c');
+canvas.addEventListener('pointerdown', (e) => {
+  if (!started || panelTab || isPortraitBlocked()) return;
+  if (!COARSE && !document.pointerLockElement) {
+    try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r?.catch) r.catch(() => canvas.requestPointerLock()); }
+    catch { canvas.requestPointerLock(); }
+    return;
+  }
+  if (e.button === 0) hitAction();
+  if (e.button === 2) placeAction();
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('mousemove', (e) => {
+  if (!document.pointerLockElement || panelTab) return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - e.movementY * 0.0022));
+});
+document.addEventListener('pointerlockchange', updateLockHint);
+function updateLockHint() {
+  $('lockHint').classList.toggle('hidden', !(started && !COARSE && !document.pointerLockElement && !panelTab));
+}
+// touch: joystick, look drag on the right half, buttons
+const joy = $('joy'), knob = $('joyKnob');
+let joyId = null, lookId = null, lookLast = null;
+joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e); });
+joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) joyMove(e); });
+const joyEnd = (e) => { if (e.pointerId === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; knob.style.transform = ''; } };
+joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+function joyMove(e) {
+  const r = joy.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+  joyVec = { x: dx, y: dy };
+  knob.style.transform = `translate(${dx * 34}px,${dy * 34}px)`;
+}
+canvas.addEventListener('touchstart', (e) => {
+  for (const t of e.changedTouches)
+    if (t.clientX > innerWidth * 0.4 && lookId === null) { lookId = t.identifier; lookLast = { x: t.clientX, y: t.clientY }; }
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  for (const t of e.changedTouches) if (t.identifier === lookId) {
+    player.yaw -= (t.clientX - lookLast.x) * 0.005;
+    player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - (t.clientY - lookLast.y) * 0.005));
+    lookLast = { x: t.clientX, y: t.clientY };
+  }
+}, { passive: true });
+const lookEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+canvas.addEventListener('touchend', lookEnd); canvas.addEventListener('touchcancel', lookEnd);
+$('tHit').addEventListener('pointerdown', (e) => { e.preventDefault(); hitAction(); });
+$('tPlace').addEventListener('pointerdown', (e) => { e.preventDefault(); placeAction(); });
+$('tUse').addEventListener('pointerdown', (e) => { e.preventDefault(); useAction(); });
+$('tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); touchJump = true; });
+$('tJump').addEventListener('pointerup', () => { touchJump = false; });
+
+// ---------------- game loop ----------------
+let lastT = performance.now(), walkPhase = 0, regenT = 0, posSaveT = 0;
+function frame(nowMs) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (nowMs - lastT) / 1000); lastT = nowMs;
+  const t = nowMs / 1000;
+  // portals shimmer
+  for (const p of portals) p.mesh.material.opacity = 0.68 + Math.sin(t * 3 + p.x) * 0.18;
+  // nodes respawn
+  for (const n of nodes) if (n.respawnAt && t >= n.respawnAt) { n.group.visible = true; n.respawnAt = 0; }
+  // npcs idle bob, minions work animation
+  for (const n of npcs) { n.group.position.y = Math.abs(Math.sin(t * 2 + n.phase)) * 0.05; animateWalk(n.group, t * 2 + n.phase, 0.25); }
+  for (const v of Object.values(minionViews)) {
+    v.group.position.y = 0.24 + Math.abs(Math.sin(t * 5 + v.phase)) * 0.09;
+    v.group.rotation.y = Math.sin(t * 1.4 + v.phase) * 0.7;
+    animateWalk(v.group, t * 7 + v.phase, 0.8);
+  }
+  if (started && !panelTab && !isPortraitBlocked()) {
+    // movement
+    const stats = skillStats(state.skills);
+    const sprint = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joyVec.x, joyVec.y) > 0.92;
+    const speed = 5.4 * (1 + stats.speedBonus) * (sprint ? 1.5 : 1);
+    let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joyVec.x;
+    let mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - joyVec.y;
+    const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    player.pos.x += (fx * mz + rx * mx) * speed * dt;
+    player.pos.z += (fz * mz + rz * mx) * speed * dt;
+    if (len > 0.1) walkPhase += dt * (sprint ? 13 : 9);
+    // gravity and ground
+    const ground = groundHeightAt(player.pos.x, player.pos.z, player.pos.y);
+    if ((keys.Space || touchJump) && player.onGround) { player.velY = 8.4; player.onGround = false; }
+    player.velY -= 23 * dt;
+    player.pos.y += player.velY * dt;
+    if (player.pos.y <= ground) { player.pos.y = ground; player.velY = 0; player.onGround = true; }
+    else if (player.pos.y > ground + 0.05) player.onGround = false;
+    if (player.pos.y < -14) die('You fell into the void.');
+    player.zone = zoneAt(player.pos.x, player.pos.z);
+    // portals
+    portalCd = Math.max(0, portalCd - dt);
+    if (portalCd === 0) for (const p of portals)
+      if (Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 1.15 && player.pos.y < 2.5) { teleport(p.to); break; }
+    // interact prompt
+    const near = nearestInteract();
+    $('prompt').classList.toggle('hidden', !near);
+    if (near) $('prompt').textContent = (COARSE ? near.text.replace('E:', 'USE:') : near.text);
+    // hp regen
+    regenT += dt;
+    if (regenT > 1) { regenT = 0; if (hp < stats.maxHp) { hp = Math.min(stats.maxHp, hp + 2); refreshHud(); } }
+    posSaveT += dt;
+    if (posSaveT > 3) { posSaveT = 0; try { localStorage.setItem(POS_KEY, JSON.stringify({ x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw })); } catch {} }
+  }
+  // mobs
+  for (const m of mobs) {
+    if (m.respawnAt) { if (t >= m.respawnAt) { m.respawnAt = 0; m.group.visible = true; } else continue; }
+    const p = m.group.position;
+    const distP = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+    let tx = m.tx, tz = m.tz, sp = m.speed * 0.45;
+    if (started && player.zone === m.zone && distP < 11 && distP > 1.5) { tx = player.pos.x; tz = player.pos.z; sp = m.speed; }
+    else if (t > m.wanderAt || Math.hypot(tx - p.x, tz - p.z) < 0.4) {
+      m.wanderAt = t + 2 + rnd() * 3;
+      const zn = ZONES[m.zone];
+      m.tx = zn.x + (rnd() - .5) * 2 * (zn.r - 2); m.tz = zn.z + (rnd() - .5) * 2 * (zn.r - 2);
+      tx = m.tx; tz = m.tz;
+    }
+    const dx = tx - p.x, dz = tz - p.z, dl = Math.hypot(dx, dz) || 1;
+    p.x += (dx / dl * sp + m.kx) * dt; p.z += (dz / dl * sp + m.kz) * dt;
+    m.kx *= Math.pow(0.001, dt); m.kz *= Math.pow(0.001, dt);
+    const zn = ZONES[m.zone];
+    p.x = Math.max(zn.x - zn.r, Math.min(zn.x + zn.r, p.x));
+    p.z = Math.max(zn.z - zn.r, Math.min(zn.z + zn.r, p.z));
+    m.group.rotation.y = Math.atan2(dx, dz);
+    m.phase += dt * 7;
+    if (m.kind === 'zombie') animateWalk(m.group, m.phase, 0.7);
+    else p.y = Math.abs(Math.sin(m.phase)) * 0.08;
+    const frac = Math.max(0, m.hp / m.hpMax);
+    m.bar.scale.x = 1.1 * frac;
+    m.bar.material.color.setHSL(frac * 0.33, 0.85, 0.45);
+    // mob attacks
+    m.attackCd = Math.max(0, m.attackCd - dt);
+    if (started && !panelTab && player.zone === m.zone && distP < 1.7 && m.attackCd === 0 && player.pos.y < 2) {
+      m.attackCd = 1.1;
+      const defense = ARMOR_TIERS[tierIndex(ARMOR_TIERS, state.armor)].defense;
+      const dmg = Math.max(1, m.dmg - defense);
+      hp -= dmg; sfx.hurt(); toast(`🩸 ${m.kind} hits you for ${dmg}!`);
+      if (hp <= 0) die(`A ${m.kind} got you.`);
+      refreshHud();
+    }
+  }
+  // camera and avatar
+  const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.62, player.pos.z);
+  if (player.tpp && started) {
+    const back = new THREE.Vector3(Math.sin(player.yaw) * Math.cos(player.pitch), -Math.sin(player.pitch) + 0.35, Math.cos(player.yaw) * Math.cos(player.pitch));
+    camera.position.copy(eye).addScaledVector(back, 4.6);
+    camera.lookAt(eye.x, eye.y + 0.2, eye.z);
+    avatar.visible = true; hand.visible = toolInHand.visible = false;
+  } else {
+    camera.position.copy(eye);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch; camera.rotation.z = 0;
+    avatar.visible = false; hand.visible = toolInHand.visible = started;
+  }
+  avatar.position.copy(player.pos); avatar.rotation.y = player.yaw + Math.PI;
+  animateWalk(avatar, walkPhase, 1);
+  swing = Math.max(0, swing - dt * 5);
+  const sw = Math.sin(swing * Math.PI);
+  hand.position.y = -0.5 + sw * 0.22; hand.rotation.x = 0.5 - sw * 0.9;
+  toolInHand.position.y = -0.28 + sw * 0.3; toolInHand.rotation.x = 0.9 - sw * 1.1;
+  if (!started) { // menu backdrop: slow orbit over the private island
+    camera.position.set(Math.sin(t * 0.12) * 17, 8.5, Math.cos(t * 0.12) * 17);
+    camera.lookAt(0, 1.2, 0);
+    hand.visible = toolInHand.visible = false;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+
+// ---------------- start ----------------
+hp = skillStats(state.skills).maxHp;
+player.zone = zoneAt(player.pos.x, player.pos.z);
+refreshHud();
+const offlineParts = Object.entries(offlineSummary).filter(([, n]) => n > 0)
+  .map(([kind, n]) => `${n} ${ITEMS[MINION_DEFS[kind].item].name}`);
+if (offlineParts.length) {
+  $('offlineNote').textContent = `🤖 While you were away your minions stored: ${offlineParts.join(', ')}. Collect them on your island.`;
+  $('offlineNote').classList.remove('hidden');
+}
+if (localStorage.getItem(SAVE_KEY)) $('playBtn').textContent = '▶ Continue your island';
+function startGame() {
+  if (started || isPortraitBlocked()) return;
+  started = true;
+  $('menu').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  refreshHud(); updateLockHint();
+  toast(`🎯 Objective: ${currentObjective(state).text}`, 'good');
+  if (offlineParts.length) toast(`🤖 Minions stored while away: ${offlineParts.join(', ')}`, 'gold');
+  try { screen.orientation?.lock?.('landscape'); } catch {}
+}
+$('playBtn').addEventListener('click', startGame);
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('Delete this island save and start over?')) return;
+  localStorage.removeItem(SAVE_KEY); localStorage.removeItem(POS_KEY); location.reload();
+});
+if (params.has('shot')) { // screenshot hook: jump straight in, optional zone and panel
+  const zone = params.get('zone');
+  startGame();
+  if (zone && ZONES[zone]) teleport(zone);
+  if (params.get('yaw')) player.yaw = parseFloat(params.get('yaw')) || 0;
+  if (params.get('pitch')) player.pitch = parseFloat(params.get('pitch')) || 0;
+  if (params.get('panel')) openPanel(params.get('panel'));
+  if (params.has('tpp')) player.tpp = true;
+}
+save();
+</script>
+</body>
+</html>
