@@ -525,8 +525,8 @@ function refreshHud() {
   const nowIdx = objectiveIndex(state);
   const shown = innerWidth < 900 ? OBJECTIVES.slice(nowIdx, nowIdx + 3) : OBJECTIVES;
   const offset = innerWidth < 900 ? nowIdx : 0;
-  $('objectives').innerHTML = shown.map((o, j) => { const i = j + offset; return
-    `<div class="obj ${o.check(state) ? 'done' : i === nowIdx ? 'now' : ''}">${o.check(state) ? '✔ ' : ''}${o.text}</div>`; }).join('') +
+  $('objectives').innerHTML = shown.map((o, j) => { const i = j + offset;
+    return `<div class="obj ${o.check(state) ? 'done' : i === nowIdx ? 'now' : ''}">${o.check(state) ? '✔ ' : ''}${o.text}</div>`; }).join('') +
     `<div class="obj" style="color:#ffe45e;margin-top:5px">🪙 Purse ${fmt(state.coins)} · Bank ${fmt(state.bank)}</div>`;
   renderHotbar();
 }
