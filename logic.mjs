@@ -9,6 +9,11 @@ import {
   clickSlot as pcClickSlot, shiftClick as pcShiftClick,
   gatherStack as pcGatherStack, canFit as pcCanFit,
   matchRecipe as pcMatchRecipe, craftFromGrid as pcCraftFromGrid,
+  takeCraftOutput as pcTakeCraftOutput, fillRecipeGrid as pcFillRecipeGrid,
+  availableRecipeSets as pcAvailableRecipeSets,
+  moveStackToGrid as pcMoveStackToGrid, dragDistribute as pcDragDistribute,
+  swapSlots as pcSwapSlots, swapWithOffhand as pcSwapWithOffhand,
+  swapHands as pcSwapHands, recipeLayout as pcRecipeLayout,
   createInventory, SLOT_COUNT, ARMOR_START, OFFHAND_SLOT,
 } from './pawcraft.js';
 export {
@@ -45,12 +50,25 @@ export const ITEMS = {
   egg:         { name: 'Egg',         icon: '🥚', npc: 2,  market: 4,  skill: null, xp: 0, maxStack: 16 },
   snowball:    { name: 'Snowball',    icon: '❄️', npc: 1,  market: 2,  skill: null, xp: 0, maxStack: 16 },
   sign:        { name: 'Sign',        icon: '🪧', npc: 3,  market: 6,  skill: null, xp: 0, maxStack: 16 },
+  iron_ingot:  { name: 'Iron Ingot',  icon: '🧲', npc: 30, market: 45, skill: null, xp: 0 },
+  furnace:     { name: 'Furnace',     icon: '🔥', npc: 12, market: 20, skill: null, xp: 0, block: true },
+  chest:       { name: 'Chest',       icon: '📦', npc: 10, market: 16, skill: null, xp: 0, block: true },
+  bread:       { name: 'Bread',       icon: '🍞', npc: 8,  market: 12, skill: null, xp: 0 },
+  bone_meal:   { name: 'Bone Meal',   icon: '🤍', npc: 2,  market: 3,  skill: null, xp: 0 },
+  bow:         { name: 'Bow',         icon: '🏹', npc: 60, market: 90, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 9 },
+  shield:      { name: 'Shield',      icon: '🛡️', npc: 70, market: 110, skill: null, xp: 0, maxStack: 1 },
+  wooden_sword:{ name: 'Wooden Sword',icon: '🗡️', npc: 10, market: 16, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 8 },
+  stone_sword: { name: 'Stone Sword', icon: '🗡️', npc: 40, market: 65, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 12 },
+  iron_sword:  { name: 'Iron Sword',  icon: '🗡️', npc: 150,market: 240,skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 17 },
+  wooden_axe:  { name: 'Wooden Axe',  icon: '🪓', npc: 10, market: 16, skill: null, xp: 0, tool: true, maxStack: 1, power: 2, damage: 7 },
+  stone_axe:   { name: 'Stone Axe',   icon: '🪓', npc: 40, market: 65, skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 11 },
+  iron_axe:    { name: 'Iron Axe',    icon: '🪓', npc: 150,market: 240,skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 15 },
 };
 for (const id of ['wood', 'cobble', 'dirt', 'planks']) ITEMS[id].block = true;
 // Tradable resources shown by the Merchant and the Market. Gear and the
 // stack-to-16 items live in ITEMS but are not market rows.
-export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'bone',
-  'string', 'dirt', 'planks', 'stick', 'crafting_table', 'torch'];
+export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'iron_ingot', 'bone',
+  'string', 'dirt', 'planks', 'stick', 'crafting_table', 'torch', 'bread'];
 export const BLOCK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].block);
 export const TOOL_ITEM_BY_TIER = { wood: 'wooden_pickaxe', stone: 'stone_pickaxe', iron: 'iron_pickaxe', paw: 'paw_pickaxe' };
 export const ARMOR_ITEM_BY_TIER = { leaf: 'leaf_wrap', stone: 'stone_plates', iron: 'iron_plates' };
@@ -114,17 +132,16 @@ export function gatherStack(state, index, cursor) {
 export function heldStats(state) {
   const st = state.slots[state.selected || 0];
   const def = st && ITEMS[st.id];
-  if (def && def.tool) return { power: def.power, damage: def.damage, name: def.name, id: st.id };
+  if (def && (def.tool || def.weapon)) return { power: def.power || 1, damage: def.damage, name: def.name, id: st.id };
   return { power: 1, damage: 3, name: 'Bare Paw', id: null };
 }
 export function armorDefense(state) {
-  let total = 0;
-  for (let i = ARMOR_START; i < OFFHAND_SLOT; i++) {
-    const st = state.slots[i];
-    if (st) total += ITEMS[st.id]?.defense || 0;
-  }
-  return total;
+  // Armor items are chestplates: only the chest slot protects.
+  const st = state.slots[ARMOR_START + 1];
+  return st && ITEMS[st.id]?.armor ? ITEMS[st.id].defense || 0 : 0;
 }
+export const canPlaceInArmor = (stack, idx) =>
+  !!stack && !!ITEMS[stack.id]?.armor && idx === 1;
 
 // ---------- crafting recipes (PawBlock content, PawCraft matching) ----------
 export const RECIPES = [
@@ -137,31 +154,102 @@ export const RECIPES = [
   { id: 'stone_pickaxe', output: { id: 'stone_pickaxe', count: 1 },
     pattern: ['CCC', ' S ', ' S '], key: { C: 'cobble', S: 'stick' } },
   { id: 'iron_pickaxe', output: { id: 'iron_pickaxe', count: 1 },
-    pattern: ['III', ' S ', ' S '], key: { I: 'iron', S: 'stick' } },
+    pattern: ['III', ' S ', ' S '], key: { I: 'iron_ingot', S: 'stick' } },
+  { id: 'furnace', output: { id: 'furnace', count: 1 },
+    pattern: ['CCC', 'C C', 'CCC'], key: { C: 'cobble' } },
+  { id: 'chest', output: { id: 'chest', count: 1 },
+    pattern: ['PPP', 'P P', 'PPP'], key: { P: 'planks' } },
+  { id: 'bread', output: { id: 'bread', count: 1 },
+    pattern: ['WWW'], key: { W: 'wheat' } },
+  { id: 'bone_meal', output: { id: 'bone_meal', count: 3 }, shapeless: ['bone'] },
+  { id: 'bow', output: { id: 'bow', count: 1 },
+    pattern: [' ST', 'S T', ' ST'], key: { S: 'stick', T: 'string' } },
+  { id: 'shield', output: { id: 'shield', count: 1 },
+    pattern: ['PIP', 'PPP', ' P '], key: { P: 'planks', I: 'iron_ingot' } },
+  { id: 'sign', output: { id: 'sign', count: 3 },
+    pattern: ['PPP', 'PPP', ' S '], key: { P: 'planks', S: 'stick' } },
+  { id: 'wooden_sword', output: { id: 'wooden_sword', count: 1 },
+    pattern: ['P', 'P', 'S'], key: { P: 'planks', S: 'stick' } },
+  { id: 'stone_sword', output: { id: 'stone_sword', count: 1 },
+    pattern: ['C', 'C', 'S'], key: { C: 'cobble', S: 'stick' } },
+  { id: 'iron_sword', output: { id: 'iron_sword', count: 1 },
+    pattern: ['I', 'I', 'S'], key: { I: 'iron_ingot', S: 'stick' } },
+  { id: 'wooden_axe', output: { id: 'wooden_axe', count: 1 },
+    pattern: ['PP', 'PS', ' S'], key: { P: 'planks', S: 'stick' } },
+  { id: 'stone_axe', output: { id: 'stone_axe', count: 1 },
+    pattern: ['CC', 'CS', ' S'], key: { C: 'cobble', S: 'stick' } },
+  { id: 'iron_axe', output: { id: 'iron_axe', count: 1 },
+    pattern: ['II', 'IS', ' S'], key: { I: 'iron_ingot', S: 'stick' } },
+  { id: 'stone_plates', output: { id: 'stone_plates', count: 1 },
+    pattern: ['C C', 'CCC', 'CCC'], key: { C: 'cobble' } },
+  { id: 'iron_plates', output: { id: 'iron_plates', count: 1 },
+    pattern: ['I I', 'III', 'III'], key: { I: 'iron_ingot' } },
 ];
 export const matchRecipe = (grid, size, recipes = RECIPES) => pcMatchRecipe(grid, size, recipes);
 export const craftFromGrid = (grid, size, recipes = RECIPES) => pcCraftFromGrid(grid, size, recipes);
-// Take the crafting output onto the cursor, or shift-craft repeatedly
-// into the inventory while the recipe matches and the output fits.
+// Take the crafting output onto the cursor. Shift click crafts the
+// maximum the grid allows, up to one full output stack (Minecraft).
 export function takeCraftOutput(state, grid, size, cursor, { shift = false } = {}) {
-  if (shift) {
-    let crafted = 0;
-    for (;;) {
-      const recipe = matchRecipe(grid, size);
-      if (!recipe || !canFit(state, recipe.output.id, recipe.output.count)) break;
-      craftFromGrid(grid, size);
-      addItem(state, recipe.output.id, recipe.output.count);
-      crafted++;
-    }
-    return { cursor, crafted };
+  const r = pcTakeCraftOutput(state, grid, size, RECIPES,
+    { shift, cursor, defs: ITEMS });
+  syncCounts(state);
+  return r;
+}
+export function fillRecipeGrid(state, grid, size, recipe, opts = {}) {
+  const r = pcFillRecipeGrid(state, grid, size, recipe, { ...opts, defs: ITEMS });
+  syncCounts(state);
+  return r;
+}
+export const availableRecipeSets = (state, recipe) => pcAvailableRecipeSets(state, recipe);
+export const recipeLayout = (recipe, size) => pcRecipeLayout(recipe, size);
+export function moveStackToGrid(state, index, grid, size) {
+  const moved = pcMoveStackToGrid(state, index, grid, ITEMS, size);
+  syncCounts(state);
+  return moved;
+}
+export function dragDistribute(cursor, refs, button) {
+  return pcDragDistribute(cursor, refs, button, ITEMS);
+}
+export function swapSlots(state, a, b) { pcSwapSlots(state, a, b); syncCounts(state); }
+export function swapWithOffhand(state, index) { pcSwapWithOffhand(state, index); syncCounts(state); }
+export function swapHands(state) { pcSwapHands(state); syncCounts(state); }
+
+// ---------- furnace (Minecraft smelting) ----------
+// Raw iron smelts into iron ingots, 10 seconds per item. Coal burns
+// 80 seconds (8 items), planks and logs 15, a stick 5.
+export const SMELT_RECIPES = { iron: 'iron_ingot' };
+export const FUEL_SECONDS = { coal: 80, planks: 15, wood: 15, stick: 5 };
+export const SMELT_SECONDS = 10;
+export const emptyFurnace = () =>
+  ({ input: null, fuel: null, output: null, progress: 0, fuelLeft: 0 });
+export function tickFurnace(state, dt) {
+  const f = state.furnace || (state.furnace = emptyFurnace());
+  let changed = false;
+  const outId = f.input ? SMELT_RECIPES[f.input.id] : null;
+  const canSmelt = !!outId && (!f.output ||
+    (f.output.id === outId && f.output.count < maxStack(outId)));
+  if (canSmelt && f.fuelLeft <= 0 && f.fuel && FUEL_SECONDS[f.fuel.id]) {
+    f.fuelLeft = FUEL_SECONDS[f.fuel.id];
+    f.fuel.count -= 1;
+    if (f.fuel.count <= 0) f.fuel = null;
+    changed = true;
   }
-  const recipe = matchRecipe(grid, size);
-  if (!recipe) return { cursor, crafted: 0 };
-  const out = recipe.output;
-  if (cursor && (cursor.id !== out.id || cursor.count + out.count > maxStack(out.id)))
-    return { cursor, crafted: 0 };
-  craftFromGrid(grid, size);
-  return { cursor: { id: out.id, count: (cursor?.count || 0) + out.count }, crafted: 1 };
+  if (canSmelt && f.fuelLeft > 0) {
+    f.fuelLeft = Math.max(0, f.fuelLeft - dt);
+    f.progress += dt;
+    changed = true;
+    if (f.progress >= SMELT_SECONDS) {
+      f.progress = 0;
+      f.input.count -= 1;
+      if (f.input.count <= 0) f.input = null;
+      if (f.output) f.output.count += 1;
+      else f.output = { id: outId, count: 1 };
+    }
+  } else if (f.progress !== 0 && !canSmelt) {
+    f.progress = 0;
+    changed = true;
+  }
+  return changed;
 }
 // Closing the inventory returns grid items; leftovers are reported so the
 // caller can drop them as item entities instead of deleting them.
@@ -385,6 +473,8 @@ export function freshState(nowMs = Date.now()) {
       wheat:  { kind: 'wheat',  tier: 1, stored: 0, carry: 0 },
     },
     placed: [], // {x,y,z,id} blocks the player placed on the private island
+    furnace: emptyFurnace(),
+    craftGrid: Array(9).fill(null), cursorStack: null,
     flags: {},
     stats: { sold: 0, minionCollected: 0, banked: 0, kills: 0, deaths: 0, crafted: 0 },
     lastSeen: nowMs,
@@ -415,14 +505,18 @@ export function sanitizeState(raw, nowMs = Date.now()) {
     if (Array.isArray(raw.armor))
       raw.armor.slice(0, 4).forEach((st, i) => {
         const v = validStack(st);
-        if (v && ITEMS[v.id].armor && !base.slots[ARMOR_START + i])
+        if (v && canPlaceInArmor(v, i) && !base.slots[ARMOR_START + i])
           base.slots[ARMOR_START + i] = v;
+        else if (v) addItem(base, v.id, v.count);
       });
     const off = validStack(raw.offhand);
     if (off && !base.slots[OFFHAND_SLOT]) base.slots[OFFHAND_SLOT] = off;
     for (let i = ARMOR_START; i < OFFHAND_SLOT; i++) {
       const st = base.slots[i];
-      if (st && !ITEMS[st.id].armor) base.slots[i] = null;
+      if (st && !canPlaceInArmor(st, i - ARMOR_START)) {
+        base.slots[i] = null;
+        addItem(base, st.id, st.count); // back to storage, never deleted
+      }
     }
     base.selected = Math.min(8, num(raw.selected));
   } else {
@@ -436,6 +530,18 @@ export function sanitizeState(raw, nowMs = Date.now()) {
     const armorItem = ARMOR_ITEM_BY_TIER[legacyArmor];
     if (armorItem) base.slots[ARMOR_START + 1] = { id: armorItem, count: 1 };
   }
+  if (raw.furnace && typeof raw.furnace === 'object') {
+    base.furnace = emptyFurnace();
+    base.furnace.input = validStack(raw.furnace.input);
+    base.furnace.fuel = validStack(raw.furnace.fuel);
+    base.furnace.output = validStack(raw.furnace.output);
+    base.furnace.progress = Math.min(SMELT_SECONDS, num(raw.furnace.progress));
+    base.furnace.fuelLeft = Math.min(80, num(raw.furnace.fuelLeft));
+  }
+  if (Array.isArray(raw.craftGrid))
+    base.craftGrid = raw.craftGrid.slice(0, 9).map(validStack)
+      .concat(Array(9).fill(null)).slice(0, 9);
+  base.cursorStack = validStack(raw.cursorStack);
   syncCounts(base);
   for (const kind of Object.keys(MINION_DEFS)) {
     const m = raw.minions?.[kind];

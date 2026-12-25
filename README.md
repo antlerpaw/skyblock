@@ -21,6 +21,20 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-25: Minecraft Wiki crafting audit and furnace. Raw Iron now
+  smelts into Iron Ingots in a crafted furnace (8 cobblestone ring,
+  10 seconds per item, coal burns for 8), and iron tools need ingots
+  like Minecraft. New wiki recipes: chest, bread, bone meal, bow,
+  shield, sign, wooden/stone/iron swords and axes, stone and iron
+  chestplates. The inventory uses the Java layout with player preview,
+  recipe book with search and ghost patterns, drag distribution, F swap
+  hands (right click talks and uses things now), number and Q hover
+  keys, purple tooltip and silent crafting. Armor is chestplate only
+  and no longer stacks four times, double click gather works, death
+  drops the crafting grid and cursor too, and both survive a refresh.
+  PawCraft 0.2.0 vendored.
+
+
 - 2026-12-25: Mascot picker. Tap SKIN to choose an original chibi Live2D-style mascot (Oguri, Pai, Lumina, Tao, Raidenka, Gany, Amiya, Arona, Klee, or none), drawn in code with bobbing and blinking, no copied gacha models and no AI graphics. Choice is saved in your browser.
 
 - 2026-12-25: Minecraft inventory, 1:1. No more preset hotbar items: you

@@ -162,7 +162,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.1.0');
+  assert.equal(PAWCRAFT_VERSION, '0.2.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -392,4 +392,49 @@ test('save: slots, armor, offhand and selected round trip', () => {
   const broken = sanitizeState({ slots: [{ id: 'wood', count: 999 }, { id: 'nope', count: 3 }, null] }, 0);
   assert.deepEqual(broken.slots[0], { id: 'wood', count: 64 });
   assert.equal(broken.slots[1], null);
+});
+
+test('wiki audit: furnace smelts raw iron to ingots, iron tools need ingots', async () => {
+  const logic = await import('../logic.mjs');
+  const s = logic.freshState(0);
+  s.furnace.input = { id: 'iron', count: 2 };
+  s.furnace.fuel = { id: 'coal', count: 1 };
+  for (let i = 0; i < 40; i++) logic.tickFurnace(s, 0.25);
+  assert.deepEqual(s.furnace.output, { id: 'iron_ingot', count: 1 });
+  assert.equal(s.furnace.input.count, 1);
+  assert.equal(s.furnace.fuel, null); // coal consumed, burns 80s
+  assert.ok(s.furnace.fuelLeft > 60);
+  const pick = [[0, 'iron_ingot'], [1, 'iron_ingot'], [2, 'iron_ingot'], [4, 'stick'], [7, 'stick']];
+  assert.equal(logic.matchRecipe(gridOf(3, pick), 3).output.id, 'iron_pickaxe');
+  const rawPick = pick.map(([i, id]) => [i, id === 'iron_ingot' ? 'iron' : id]);
+  assert.equal(logic.matchRecipe(gridOf(3, rawPick), 3), null); // raw iron does not craft
+});
+
+test('wiki audit: armor chest only, shift craft capped, recipe book fill', async () => {
+  const logic = await import('../logic.mjs');
+  const s = logic.freshState(0);
+  s.slots[36] = { id: 'iron_plates', count: 1 }; // helmet slot: no defense
+  s.slots[37] = { id: 'stone_plates', count: 1 };
+  s.slots[38] = { id: 'iron_plates', count: 1 };
+  assert.equal(logic.armorDefense(s), 5); // chest only, no 4x stacking
+  const clean = logic.sanitizeState(JSON.parse(JSON.stringify(s)), 0);
+  assert.equal(clean.slots[36], null);
+  assert.equal(clean.slots[38], null);
+  assert.equal(logic.countItem(clean, 'iron_plates'), 2); // moved to storage
+  // shift craft: 64+64 planks in stick slots caps at one output stack
+  const s2 = logic.freshState(0);
+  const grid = gridOf(2, [[0, 'planks', 64], [2, 'planks', 64]]);
+  const r = logic.takeCraftOutput(s2, grid, 2, null, { shift: true });
+  assert.equal(r.crafted, 16);
+  assert.equal(logic.countItem(s2, 'stick'), 64);
+  // recipe book ghost then fill
+  const s3 = logic.freshState(0);
+  const g3 = gridOf(2, []);
+  const stick = logic.RECIPES.find((x) => x.id === 'stick');
+  let f = logic.fillRecipeGrid(s3, g3, 2, stick);
+  assert.equal(f.filled, 0);
+  assert.deepEqual(f.missing, { planks: 2 });
+  logic.addItem(s3, 'planks', 6);
+  f = logic.fillRecipeGrid(s3, g3, 2, stick, { all: true });
+  assert.equal(f.filled, 3);
 });
