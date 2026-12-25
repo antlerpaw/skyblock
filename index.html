@@ -65,6 +65,22 @@ td,th{padding:5px 6px;border-bottom:2px solid #9a9a9a;text-align:left}
 textarea{width:100%;min-height:64px;font:inherit;font-size:12px;background:#222;color:#8f8;border:2px solid #555;padding:7px}
 .up{color:#1d7a1d;font-weight:700}.down{color:#b02020;font-weight:700}
 .small{font-size:12px;color:#444}
+/* Minecraft inventory screen */
+#selName{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);color:#fff;font-weight:700;font-size:16px;text-shadow:2px 2px 0 #000}
+.mcslot{width:min(46px,9.5vh,9.5vw);height:min(46px,9.5vh,9.5vw);cursor:pointer}
+.mcslot .ic{font-size:min(26px,5.5vh)}
+.mcgrid{display:grid;grid-template-columns:repeat(9,auto);gap:3px;justify-content:start}
+.mccraft{display:grid;gap:3px}
+.invtop{display:flex;gap:18px;align-items:flex-start;flex-wrap:nowrap}
+.invtop>div:last-child{flex:1;min-width:0}
+.invtop .small{max-width:430px}
+.armorcol{display:grid;gap:3px}
+.craftwrap{display:flex;align-items:center;gap:10px}
+.craftarrow{font-size:26px;font-weight:700}
+#cursorStack{position:fixed;z-index:60;pointer-events:none;width:44px;height:44px;display:none;align-items:center;justify-content:center}
+#cursorStack .ic{font-size:26px;filter:drop-shadow(2px 2px 0 #0006)}
+#cursorStack .cnt{position:absolute;right:1px;bottom:-3px;color:#fff;font-weight:700;text-shadow:2px 2px 0 #222}
+.invlabel{font-size:12px;font-weight:700;margin:7px 0 3px}
 /* Menu */
 #menu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#3d6fb8cc,#79a6ff88 55%,#00000055);color:#fff;text-align:center;padding:18px;overflow:auto}
 #menu h1{margin:0;font-size:clamp(44px,10vw,84px);letter-spacing:2px;color:#fff;text-shadow:5px 5px 0 #2b4a1e,10px 10px 0 #0007}
@@ -114,9 +130,10 @@ body.touch #touch{display:block}
   <div id="prompt" class="hidden"></div>
   <div id="toasts"></div>
   <div id="lockHint" class="hidden">Click to capture the mouse</div>
+  <div id="selName"></div>
   <div id="hotbar"></div>
   <div id="topbtns">
-    <button class="mcbtn" data-open="inventory">🎒 Bag</button>
+    <button class="mcbtn" data-open="inventory">🎒 Inventory</button>
     <button class="mcbtn" data-open="skills">⭐ Skills</button>
     <button class="mcbtn" data-open="minions">🤖 Minions</button>
     <button class="mcbtn" data-open="help">☰ Menu</button>
@@ -134,6 +151,7 @@ body.touch #touch{display:block}
 </div>
 
 <div id="panelWrap" class="hidden"><div id="panel" class="mc"></div></div>
+<div id="cursorStack"></div>
 
 <div id="menu">
   <h1>PAW<span class="paw">BLOCK</span></h1>
@@ -145,7 +163,9 @@ body.touch #touch{display:block}
     then farm, forest and mine your way up. Skills, collections, three minions that keep working
     offline, a coin market that moves, and a bank that keeps your purse safe from death.<br><br>
     <b>Desktop:</b> click captures mouse, WASD move, mouse look, left click break / attack,
-    right click place block, Space jump, Shift sprint, E talk / collect, I bag, F5 camera, Esc cursor.<br>
+    right click place selected block or use a crafting table, Space jump, Shift sprint,
+    E inventory (2x2 crafting), F talk / collect / use, Q drop one, Ctrl+Q drop stack, 1-9 and wheel hotbar, F5 camera, Esc cursor.<br>
+    You start with empty hands, like Minecraft survival. Chop a tree, press E, craft planks, sticks and a crafting table.<br>
     <b>Phone:</b> landscape only. Left joystick, drag right side to look, HIT / JUMP / USE / PLACE buttons.<br><br>
     <span class="small">Save lives in this browser (localStorage). No account, no server economy.
     Export a save code from the Save tab to move islands between devices.</span>
@@ -170,6 +190,10 @@ import {
   marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, deathLoss,
   OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
   exportCode, importCode, portraitBlocked, fmt,
+  addItem, removeItem, countItem, canFit, clickSlot, shiftClick, gatherStack,
+  matchRecipe, craftFromGrid, returnGridItems, heldStats, armorDefense,
+  hasItemAnywhere, maxStack, createItemEntity, tickItemEntities,
+  TOOL_ITEM_BY_TIER, ARMOR_ITEM_BY_TIER, createHotbarUI, slotHTML, syncCounts,
 } from './logic.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -184,7 +208,10 @@ let state;
 try { state = sanitizeState(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); }
 catch { state = freshState(); }
 const offlineSummary = applyMinionTime(state, Date.now());
-let started = false, panelTab = null, selSlot = 0, hp = 100, swing = 0, portalCd = 0;
+let started = false, panelTab = null, hp = 100, swing = 0, portalCd = 0;
+let cursorStack = null, craftSize = 2, splitMode = false;
+const craftGrid = Array(9).fill(null); // 3x3 storage, 2x2 uses the top-left
+let lastSlotClick = { t: 0, id: null };
 const save = () => { state.lastSeen = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} };
 addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setInterval(() => { if (started) { applyMinionTime(state, Date.now()); save(); refreshHud(); if (panelTab === 'minions' || panelTab === 'market') renderPanel(); } }, 4000);
@@ -252,6 +279,9 @@ const TEX = {
   wheat: tex(['#d9b93a', '#c9a92e', '#e8cc52']),
   portal: tex(['#7b2ff7', '#9d4dff', '#5e1fc4', '#c77dff']),
   roof: tex(['#9c3d2e', '#8f3628', '#a84836']),
+  table: tex(null, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15) ? '#5f4527'
+    : ((x === 7 || y === 7) ? '#8a6b3a' : ['#b08d4f', '#a88447'][(x + y) % 2])),
+  torch: tex(null, (x, y) => y < 4 ? ['#ffd93b', '#ff9f1c', '#fff3b0'][(x + y) % 3] : '#6b4f2e'),
 };
 const MAT = {};
 for (const [k, t] of Object.entries(TEX)) MAT[k] = new THREE.MeshLambertMaterial({ map: t });
@@ -482,9 +512,11 @@ mob('zombie', 'farm', 86, 76);
 // ---------------- placed blocks (building on your island) ----------------
 const placedMeshes = new Map();
 const placedKey = (x, y, z) => `${x},${y},${z}`;
-const PLACE_MAT = { dirt: 'dirt', cobble: 'cobble', planks: 'planks', wood: 'log' };
+const PLACE_MAT = { dirt: 'dirt', cobble: 'cobble', planks: 'planks', wood: 'log', crafting_table: 'table', torch: 'torch' };
 function drawPlaced(b) {
-  const m = box(PLACE_MAT[b.id], b.x + .5, b.y + .5, b.z + .5);
+  const m = b.id === 'torch'
+    ? box(PLACE_MAT[b.id], b.x + .5, b.y + .32, b.z + .5, .18, .64, .18)
+    : box(PLACE_MAT[b.id], b.x + .5, b.y + .5, b.z + .5);
   m.userData = { type: 'placed', block: b };
   hitTargets.push(m); placedMeshes.set(placedKey(b.x, b.y, b.z), m);
 }
@@ -530,23 +562,33 @@ function refreshHud() {
     `<div class="obj" style="color:#ffe45e;margin-top:5px">🪙 Purse ${fmt(state.coins)} · Bank ${fmt(state.bank)}</div>`;
   renderHotbar();
 }
-const HOTBAR = ['tool', 'dirt', 'planks', 'cobble', 'wood', 'wheat', 'coal', 'iron', 'bone'];
-function renderHotbar() {
-  const tool = TOOL_TIERS[tierIndex(TOOL_TIERS, state.tools)];
-  $('hotbar').innerHTML = HOTBAR.map((id, i) => {
-    const icon = id === 'tool' ? '⛏️' : ITEMS[id].icon;
-    const cnt = id === 'tool' ? '' : `<span class="cnt">${state.inventory[id] || 0}</span>`;
-    const title = id === 'tool' ? tool.name : ITEMS[id].name;
-    return `<div class="slot ${i === selSlot ? 'sel' : ''}" data-slot="${i}" title="${title}"><span class="ic">${icon}</span>${cnt}</div>`;
-  }).join('');
-}
-$('hotbar').addEventListener('pointerdown', (e) => {
-  const s = e.target.closest('[data-slot]'); if (s) { selSlot = +s.dataset.slot; renderHotbar(); }
+const hotbarUI = createHotbarUI($('hotbar'), {
+  getInventory: () => state,
+  onSelect: (i) => selectSlot(i),
 });
+function selectSlot(i) {
+  state.selected = Math.max(0, Math.min(8, i));
+  renderHotbar();
+}
+function renderHotbar() {
+  hotbarUI.render();
+  const st = state.slots[state.selected];
+  $('selName').textContent = st ? ITEMS[st.id].name : '';
+  // The hand shows the selected item. Empty slot, empty fist.
+  toolInHand.visible = started && !player.tpp && !!st;
+  if (st) toolInHand.material = ITEMS[st.id].tool ? MAT.log
+    : (PLACE_MAT[st.id] ? MAT[PLACE_MAT[st.id]] : MAT.wheat);
+}
 
 // ---------------- progression actions ----------------
+// Directly add to the inventory (minion collect, purchases). Returns how
+// many actually fit. Collection and XP only count what was received.
 function give(itemId, count, { collection = true, xp = true } = {}) {
-  state.inventory[itemId] = (state.inventory[itemId] || 0) + count;
+  const added = count - addItem(state, itemId, count);
+  if (added > 0) creditGather(itemId, added, { collection, xp });
+  return added;
+}
+function creditGather(itemId, count, { collection = true, xp = true } = {}) {
   if (collection) {
     const before = collectionTier(state.collections[itemId] || 0).tier;
     state.collections[itemId] = (state.collections[itemId] || 0) + count;
@@ -556,6 +598,83 @@ function give(itemId, count, { collection = true, xp = true } = {}) {
   const def = ITEMS[itemId];
   if (xp && def.skill && def.xp) gainSkill(def.skill, def.xp * count);
 }
+
+// ---------------- item entities (drops in the world) ----------------
+// Minecraft rules via PawCraft: pickup delay 0.5s for drops, 2s for thrown
+// items, merging within 0.75 blocks, despawn after 5 minutes. Collection
+// and XP credit on actual pickup, not on harvest.
+const itemEntities = [];
+const itemGroup = new THREE.Group(); scene.add(itemGroup);
+const ITEM_MAT = { wood: 'log', planks: 'planks', cobble: 'cobble', dirt: 'dirt',
+  crafting_table: 'table', torch: 'torch', wheat: 'wheat', coal: 'coalOre', iron: 'ironOre' };
+const iconTexCache = {};
+function iconSprite(id) {
+  if (!iconTexCache[id]) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    g.font = '46px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ITEMS[id].icon, 32, 34);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    iconTexCache[id] = t;
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexCache[id], transparent: true }));
+  sp.scale.set(0.55, 0.55, 1); sp.position.y = 0.42;
+  return sp;
+}
+function spawnDrop(itemId, count, x, y, z, { thrown = false, vx = 0, vy = 2.2, vz = 0, collection = false, xp = false } = {}) {
+  let left = count;
+  while (left > 0) {
+    const n = Math.min(maxStack(itemId), left); left -= n;
+    const e = createItemEntity(itemId, n, x, y, z, {
+      thrown,
+      vx: vx + (thrown ? 0 : (rnd() - .5) * 1.6), vy,
+      vz: vz + (thrown ? 0 : (rnd() - .5) * 1.6),
+      meta: { collection, xp },
+    });
+    const g = new THREE.Group();
+    const cube = box(ITEM_MAT[itemId] ? MAT[ITEM_MAT[itemId]] : MAT.wheat, 0, 0, 0, .34, .34, .34, g);
+    cube.rotation.y = rnd() * Math.PI;
+    g.add(iconSprite(itemId));
+    g.position.set(x, y, z);
+    g.userData.entity = e;
+    e.mesh = g;
+    itemGroup.add(g);
+    itemEntities.push(e);
+  }
+}
+function dropStackAtPlayer(stack, thrown = true) {
+  if (!stack) return;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  spawnDrop(stack.id, stack.count,
+    player.pos.x + fx * 0.7, player.pos.y + 1.2, player.pos.z + fz * 0.7,
+    { thrown, vx: fx * 4.2, vy: 2.6, vz: fz * 4.2 });
+}
+function tickDrops(dt, t) {
+  if (!itemEntities.length) return;
+  const prev = currentObjective(state).id;
+  const { pickups } = tickItemEntities(itemEntities, dt, {
+    inventory: started && !panelTab ? state : null,
+    playerPos: { x: player.pos.x, y: player.pos.y, z: player.pos.z },
+    groundY: (x, z) => {
+      const g = groundHeightAt(x, z, 12);
+      return g === -Infinity ? -30 : g;
+    },
+  });
+  // remove meshes of merged, picked up and despawned entities
+  for (const child of [...itemGroup.children])
+    if (!itemEntities.includes(child.userData.entity)) itemGroup.remove(child);
+  for (const e of itemEntities) {
+    e.mesh.position.set(e.x, e.y + Math.sin(t * 3 + e.x) * 0.06, e.z);
+    e.mesh.rotation.y += dt * 1.8;
+  }
+  for (const pk of pickups) {
+    creditGather(pk.id, pk.count, pk.meta || {});
+    toast(`${ITEMS[pk.id].icon} +${pk.count} ${ITEMS[pk.id].name}`);
+    sfx.pop();
+  }
+  if (pickups.length) { save(); refreshHud(); checkObjectiveToast(prev); }
+}
+
 function gainSkill(skill, amount) {
   const r = gainXp(state.skills[skill], amount);
   state.skills[skill] = r.xp;
@@ -570,9 +689,11 @@ function collectMinion(kind) {
   applyMinionTime(state, Date.now());
   if (!m.stored) { toast(`${MINION_DEFS[kind].name} storage is empty. It makes 1 ${ITEMS[MINION_DEFS[kind].item].name} every ${minionSeconds(kind, m.tier)}s.`); return; }
   const prev = currentObjective(state).id;
-  give(MINION_DEFS[kind].item, m.stored);
-  toast(`🤖 Collected ${m.stored} ${ITEMS[MINION_DEFS[kind].item].name} from ${MINION_DEFS[kind].name}`, 'good');
-  state.stats.minionCollected += m.stored; m.stored = 0; m.carry = 0;
+  const got = give(MINION_DEFS[kind].item, m.stored);
+  if (!got) { toast('🎒 Inventory full. The minion keeps its storage.'); return; }
+  toast(`🤖 Collected ${got} ${ITEMS[MINION_DEFS[kind].item].name} from ${MINION_DEFS[kind].name}` +
+    (got < m.stored ? ` (${m.stored - got} left in storage, inventory full)` : ''), 'good');
+  state.stats.minionCollected += got; m.stored -= got; if (!m.stored) m.carry = 0;
   sfx.pop(); save(); refreshHud(); checkObjectiveToast(prev);
   if (panelTab) renderPanel();
 }
@@ -588,6 +709,21 @@ function teleport(zoneId) {
 function die(reason) {
   const loss = deathLoss(state.coins);
   state.coins -= loss; state.stats.deaths++;
+  // Minecraft death: your whole inventory drops where you died. If that is
+  // not your island (or you fell into the void), the items drop at your
+  // island spawn instead of being stranded or deleted.
+  const onIsland = player.zone === 'private' && player.pos.y > -2;
+  const dx = onIsland ? player.pos.x : 0, dz = onIsland ? player.pos.z : 3.4;
+  const stacks = [...state.slots, ...state.armor, state.offhand].filter(Boolean);
+  state.slots = state.slots.map(() => null);
+  state.armor = state.armor.map(() => null);
+  state.offhand = null;
+  syncCounts(state);
+  for (const st of stacks)
+    spawnDrop(st.id, st.count, dx + (rnd() - .5) * 1.6, 0.6, dz + (rnd() - .5) * 1.6, { vy: 1.2 });
+  if (stacks.length)
+    toast(onIsland ? '💀 Your inventory dropped where you died. Go pick it up!'
+      : '💀 Your inventory dropped at your island spawn. Go pick it up!', 'gold');
   hp = skillStats(state.skills).maxHp;
   player.pos.set(0, 0, 2.2); player.yaw = 0; player.velY = 0; player.zone = 'private'; portalCd = 2;
   toast(`💀 ${reason} Lost ${loss} purse coins. Bank coins are safe.`, 'gold');
@@ -609,24 +745,22 @@ function hitAction() {
   swing = 1; sfx.hit();
   const hit = centerHit(); if (!hit) return;
   const d = hit.object.userData;
-  const tool = TOOL_TIERS[tierIndex(TOOL_TIERS, state.tools)];
+  const tool = heldStats(state);
   if (d.type === 'node') {
     const n = d.node;
-    if (n.kind === 'iron' && tool.power < 3) { toast('⛏ Iron ore needs Stone Tools or better. See the Merchant in the Hub.'); return; }
-    if (n.kind === 'coal' && tool.power < 2) { toast('⛏ Coal needs Wooden Tools or better.'); return; }
+    if (n.kind === 'iron' && tool.power < 3) { toast('⛏ Iron ore needs a Stone Pickaxe or better in your hand. Craft one at a table or see the Merchant.'); return; }
+    if (n.kind === 'coal' && tool.power < 2) { toast('⛏ Coal needs a Wooden Pickaxe or better in your hand. Press E and craft one.'); return; }
     n.hp -= tool.power;
     n.group.position.x = n.x + (rnd() - .5) * .12;
     setTimeout(() => { n.group.position.x = n.x; }, 70);
     if (n.hp > 0) return;
-    const prev = currentObjective(state).id;
     let drops = 1 + (rnd() < skillStats(state.skills).fortune ? 1 : 0);
     if (n.kind === 'wood') drops += 1;
     if (n.kind === 'wheat') drops += rnd() < 0.5 ? 1 : 0;
-    give(n.kind, drops);
-    toast(`${ITEMS[n.kind].icon} +${drops} ${ITEMS[n.kind].name}`);
+    spawnDrop(n.kind, drops, n.x, 0.7, n.z, { collection: true, xp: true });
     sfx.pop();
     n.group.visible = false; n.respawnAt = performance.now() / 1000 + NODE_RESPAWN[n.kind]; n.hp = NODE_HP[n.kind];
-    save(); refreshHud(); checkObjectiveToast(prev);
+    save(); refreshHud();
   } else if (d.type === 'mob') {
     const m = d.mob;
     if (m.respawnAt) return;
@@ -638,7 +772,8 @@ function hitAction() {
     if (m.hp <= 0) {
       const loot = m.kind === 'zombie' ? 'bone' : 'string';
       const coins = 3 + Math.floor(rnd() * 7);
-      give(loot, 1 + (rnd() < 0.4 ? 1 : 0), { xp: false });
+      spawnDrop(loot, 1 + (rnd() < 0.4 ? 1 : 0),
+        m.group.position.x, 0.7, m.group.position.z, { collection: true, xp: false });
       state.coins += coins; state.stats.kills++;
       gainSkill('combat', m.kind === 'zombie' ? 14 : 11);
       toast(`💰 ${m.kind} down! +${coins} coins, ${ITEMS[loot].name} looted`, 'good');
@@ -652,50 +787,122 @@ function hitAction() {
     state.placed = state.placed.filter((p) => placedKey(p.x, p.y, p.z) !== key);
     const mesh = placedMeshes.get(key); scene.remove(mesh); placedMeshes.delete(key);
     hitTargets.splice(hitTargets.indexOf(mesh), 1);
-    state.inventory[b.id] = (state.inventory[b.id] || 0) + 1;
-    toast(`${ITEMS[b.id].icon} Picked up ${ITEMS[b.id].name}`); sfx.pop(); save(); refreshHud();
+    spawnDrop(b.id, 1, b.x + .5, b.y + .7, b.z + .5);
+    sfx.pop(); save(); refreshHud();
   } else if (d.type === 'npc') interactNpc(d.npc);
   else if (d.type === 'minion') collectMinion(d.kind);
 }
 function placeAction() {
   if (!started || panelTab || isPortraitBlocked()) return;
-  const id = HOTBAR[selSlot];
-  if (!['dirt', 'planks', 'cobble', 'wood'].includes(id)) { toast('🧱 Select a block in the hotbar first (dirt, planks, cobble, log).'); return; }
+  // Right click a placed crafting table to use it, like Minecraft.
+  const hit = centerHit();
+  if (hit?.object.userData.type === 'placed' && hit.object.userData.block.id === 'crafting_table') {
+    openCraftingTable(); return;
+  }
+  const st = state.slots[state.selected];
+  if (!st || !PLACE_MAT[st.id]) {
+    toast('🧱 Select a block in your hotbar first (dirt, planks, cobble, log, crafting table, torch).'); return;
+  }
   if (player.zone !== 'private') { toast('🧱 You can only build on your Private Island.'); return; }
-  if (!(state.inventory[id] > 0)) { toast(`🧱 No ${ITEMS[id].name} left. Gather or buy more.`); return; }
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   const cx = Math.floor(player.pos.x + fx * 1.6), cz = Math.floor(player.pos.z + fz * 1.6);
   let y = Math.max(0, Math.floor(player.pos.y));
   while (placedMeshes.has(placedKey(cx, y, cz)) && y < 12) y++;
   if (y >= 12) { toast('🧱 That stack is tall enough.'); return; }
-  const b = { x: cx, y, z: cz, id };
+  const b = { x: cx, y, z: cz, id: st.id };
   state.placed.push(b); drawPlaced(b);
-  state.inventory[id]--; swing = 1; sfx.pop(); save(); refreshHud();
+  st.count -= 1;
+  if (st.count <= 0) state.slots[state.selected] = null;
+  syncCounts(state);
+  swing = 1; sfx.pop(); save(); refreshHud();
+}
+function openCraftingTable() {
+  craftSize = 3;
+  openPanel('inventory', { keepCraft: true });
+  toast('🧰 Crafting Table: 3x3 grid. Wooden pickaxe: 3 planks on top, 2 sticks down the middle.');
 }
 function nearestInteract() {
   let best = null, bestD = 3.6;
-  for (const n of npcs) { const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z); if (d < bestD) { bestD = d; best = { kind: 'npc', npc: n, text: `E: Talk to ${n.name}` }; } }
-  for (const [kind, v] of Object.entries(minionViews)) { const d = Math.hypot(player.pos.x - v.x, player.pos.z - v.z); if (d < bestD) { bestD = d; best = { kind: 'minion', minion: kind, text: `E: Collect ${MINION_DEFS[kind].name} (${state.minions[kind].stored} stored)` }; } }
+  for (const n of npcs) { const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z); if (d < bestD) { bestD = d; best = { kind: 'npc', npc: n, text: `F: Talk to ${n.name}` }; } }
+  for (const [kind, v] of Object.entries(minionViews)) { const d = Math.hypot(player.pos.x - v.x, player.pos.z - v.z); if (d < bestD) { bestD = d; best = { kind: 'minion', minion: kind, text: `F: Collect ${MINION_DEFS[kind].name} (${state.minions[kind].stored} stored)` }; } }
+  for (const b of state.placed) {
+    if (b.id !== 'crafting_table') continue;
+    const d = Math.hypot(player.pos.x - (b.x + .5), player.pos.z - (b.z + .5));
+    if (d < bestD) { bestD = d; best = { kind: 'table', text: 'F: Use Crafting Table (3x3)' }; }
+  }
   return best;
 }
 function interactNpc(n) { toast(`💬 ${n.name}: ${n.line}`); openPanel(n.tab); }
 function useAction() {
   const near = nearestInteract();
-  if (!near) { toast('Nothing to use here. Walk up to an NPC or a minion.'); return; }
-  if (near.kind === 'npc') interactNpc(near.npc); else collectMinion(near.minion);
+  if (!near) { toast('Nothing to use here. Walk up to an NPC, a minion or a crafting table.'); return; }
+  if (near.kind === 'npc') interactNpc(near.npc);
+  else if (near.kind === 'table') openCraftingTable();
+  else collectMinion(near.minion);
+}
+function dropSelected(wholeStack) {
+  const st = state.slots[state.selected];
+  if (!st) return;
+  const n = wholeStack ? st.count : 1;
+  dropStackAtPlayer({ id: st.id, count: n }, true);
+  st.count -= n;
+  if (st.count <= 0) state.slots[state.selected] = null;
+  syncCounts(state);
+  toast(`⬇ Dropped ${n} ${ITEMS[st.id].name}`);
+  save(); refreshHud();
 }
 
 // ---------------- panels (Minecraft gray UI) ----------------
-const TABS = [['inventory', '🎒 Bag'], ['skills', '⭐ Skills'], ['minions', '🤖 Minions'], ['shop', '🛒 Merchant'],
+const TABS = [['inventory', '🎒 Inventory'], ['skills', '⭐ Skills'], ['minions', '🤖 Minions'], ['shop', '🛒 Merchant'],
   ['market', '📈 Market'], ['bank', '🏦 Bank'], ['save', '💾 Save'], ['help', '☰ Menu']];
 const costText = (cost) => !cost ? 'Owned' :
   [cost.coins ? `🪙${cost.coins}` : '', ...Object.entries(cost.items || {}).map(([id, n]) => `${ITEMS[id].icon}${n}`)].join(' ');
-function openPanel(tab) {
+function openPanel(tab, opts = {}) {
+  if (panelTab === 'inventory' && tab !== 'inventory') returnCursorAndGrid();
+  if (tab === 'inventory' && !opts.keepCraft) craftSize = 2;
   panelTab = tab; $('panelWrap').classList.remove('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
   renderPanel();
+  updateLockHint();
 }
-function closePanel() { panelTab = null; $('panelWrap').classList.add('hidden'); }
+function closePanel() {
+  if (panelTab === 'inventory') returnCursorAndGrid();
+  panelTab = null; $('panelWrap').classList.add('hidden');
+  renderCursor(); updateLockHint(); refreshHud();
+}
+// Closing returns the cursor stack and crafting grid to the inventory.
+// Whatever does not fit drops at your feet, like Minecraft.
+function returnCursorAndGrid() {
+  const leftover = returnGridItems(state, craftGrid);
+  if (cursorStack) {
+    const left = addItem(state, cursorStack.id, cursorStack.count);
+    if (left > 0) leftover.push({ id: cursorStack.id, count: left });
+    cursorStack = null;
+  }
+  for (const st of leftover) dropStackAtPlayer(st, false);
+  if (leftover.length) toast('🎒 Inventory full: leftover items dropped at your feet.');
+  syncCounts(state); save();
+}
+const compactGrid = () => {
+  const g = [];
+  for (let y = 0; y < craftSize; y++) for (let x = 0; x < craftSize; x++) g.push(craftGrid[y * 3 + x]);
+  return g;
+};
+const writeGrid = (g) => {
+  for (let y = 0; y < craftSize; y++) for (let x = 0; x < craftSize; x++) craftGrid[y * 3 + x] = g[y * craftSize + x];
+};
+function renderCursor() {
+  const el = $('cursorStack');
+  if (!cursorStack) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'flex';
+  el.innerHTML = `<span class="ic">${ITEMS[cursorStack.id].icon}</span>` +
+    (cursorStack.count > 1 ? `<span class="cnt">${cursorStack.count}</span>` : '');
+}
+addEventListener('pointermove', (e) => {
+  const el = $('cursorStack');
+  el.style.left = (e.clientX - 22) + 'px';
+  el.style.top = (e.clientY - 22) + 'px';
+});
 document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.open)));
 
 function renderPanel() {
@@ -703,17 +910,46 @@ function renderPanel() {
   const now = Date.now();
   let body = '';
   if (panelTab === 'inventory') {
-    const tool = TOOL_TIERS[tierIndex(TOOL_TIERS, state.tools)];
-    const armor = ARMOR_TIERS[tierIndex(ARMOR_TIERS, state.armor)];
-    body = `<h2>🎒 Bag</h2>
-      <p><b>Tools:</b> ${tool.name} (break power ${tool.power}, damage ${tool.damage})<br>
-      <b>Armor:</b> ${armor.name} (defense ${armor.defense})<br>
-      <b>Purse:</b> 🪙 ${fmt(state.coins)} &nbsp; <b>Bank:</b> 🏦 ${fmt(state.bank)}</p>
-      <div class="invgrid">${RESOURCE_IDS.map((id) =>
-        `<div class="slot" title="${ITEMS[id].name}"><span class="nm">${ITEMS[id].name}</span><span class="ic">${ITEMS[id].icon}</span><span class="cnt">${state.inventory[id] || 0}</span></div>`).join('')}
+    const held = heldStats(state);
+    const recipe = matchRecipe(compactGrid(), craftSize);
+    const out = recipe ? { id: recipe.output.id, count: recipe.output.count } : null;
+    const slot = (st, zone, i, title) =>
+      slotHTML(st, { attrs: `data-inv="${zone}" data-i="${i}"`, title: title || '' })
+        .replace('class="slot', 'class="slot mcslot');
+    const armorNames = ['Helmet', 'Chestplate', 'Leggings', 'Boots'];
+    body = `<h2>🎒 Inventory ${craftSize === 3 ? '(Crafting Table 3x3)' : '(2x2 crafting)'}</h2>
+      <div class="invtop">
+        <div>
+          <div class="invlabel">Armor (defense ${armorDefense(state)})</div>
+          <div class="armorcol">${state.armor.map((st, i) => slot(st, 'armor', i, st ? ITEMS[st.id].name : armorNames[i])).join('')}</div>
+          <div class="invlabel">Offhand</div>
+          ${slot(state.offhand, 'offhand', 0, state.offhand ? ITEMS[state.offhand.id].name : 'Offhand')}
+        </div>
+        <div>
+          <div class="invlabel">Crafting</div>
+          <div class="craftwrap">
+            <div class="mccraft" style="grid-template-columns:repeat(${craftSize},auto)">
+              ${compactGrid().map((st, i) => slot(st, 'craft', i)).join('')}
+            </div>
+            <div class="craftarrow">➡</div>
+            ${slot(out, 'output', 0, out ? `Craft ${ITEMS[out.id].name} x${out.count}` : 'Output')}
+          </div>
+          <p class="small">Log = 4 planks · 2 planks vertical = 4 sticks · 4 planks = crafting table ·
+          coal over stick = 4 torches${craftSize === 3 ? ' · 3 planks or cobble on top + 2 sticks = pickaxe' : ' · place a crafting table for 3x3 recipes like pickaxes'}.
+          Shift-click output to craft repeatedly.</p>
+          <p><b>Hand:</b> ${held.name} (break power ${held.power}, damage ${held.damage})<br>
+          <b>Purse:</b> 🪙 ${fmt(state.coins)} &nbsp; <b>Bank:</b> 🏦 ${fmt(state.bank)}</p>
+          <p class="row"><button class="mcbtn ${splitMode ? 'green' : ''}" data-act="split-mode">✂ Split tap: ${splitMode ? 'ON' : 'OFF'}</button>
+          <span class="small">Left click whole stack, right click half / place one, shift-click moves hotbar &lt;-&gt; main,
+          double-click gathers. Click outside the panel to drop the held stack. E or Esc closes.</span></p>
+        </div>
       </div>
-      <p class="row"><button class="mcbtn" data-act="craft-planks" ${(state.inventory.wood || 0) < 1 ? 'disabled' : ''}>Craft 4 Paw Planks (1 Oak Log)</button>
-      <span class="small">Select a block in the hotbar and right click / PLACE to build on your island. Click a placed block to pick it back up.</span></p>`;
+      <div class="invlabel">Main inventory</div>
+      <div class="mcgrid">${state.slots.slice(9).map((st, i) => slot(st, 'inv', i + 9)).join('')}</div>
+      <div class="invlabel">Hotbar (1-9, mouse wheel)</div>
+      <div class="mcgrid">${state.slots.slice(0, 9).map((st, i) =>
+        slotHTML(st, { selected: i === state.selected, attrs: `data-inv="inv" data-i="${i}"` })
+          .replace('class="slot', 'class="slot mcslot')).join('')}</div>`;
   } else if (panelTab === 'skills') {
     const stats = skillStats(state.skills);
     body = `<h2>⭐ Skills and Collections</h2>
@@ -745,7 +981,10 @@ function renderPanel() {
           ${up ? `<button class="mcbtn" data-act="upgrade-minion" data-kind="${kind}" ${canAfford(state, up) ? '' : 'disabled'}>Upgrade: ${costText(up)}</button>` : '<b>MAX TIER</b>'}</p></div>`;
       }).join('')}</div>`;
   } else if (panelTab === 'shop') {
-    const ti = tierIndex(TOOL_TIERS, state.tools), ai = tierIndex(ARMOR_TIERS, state.armor);
+    const ti = Math.max(0, ...TOOL_TIERS.map((t, i) =>
+      TOOL_ITEM_BY_TIER[t.id] && hasItemAnywhere(state, TOOL_ITEM_BY_TIER[t.id]) ? i : 0));
+    const ai = Math.max(0, ...ARMOR_TIERS.map((t, i) =>
+      ARMOR_ITEM_BY_TIER[t.id] && hasItemAnywhere(state, ARMOR_ITEM_BY_TIER[t.id]) ? i : 0));
     body = `<h2>🛒 Merchant</h2><p class="small">Fixed NPC prices. The Market Broker sometimes pays more, sometimes less.</p>
       <table><tr><th>Item</th><th>You have</th><th>Sell price</th><th></th></tr>
       ${RESOURCE_IDS.map((id) => `<tr><td>${ITEMS[id].icon} ${ITEMS[id].name}</td><td>${state.inventory[id] || 0}</td>
@@ -755,10 +994,10 @@ function renderPanel() {
       </table>
       <h3>Gear progression</h3><div class="grid">
       ${TOOL_TIERS.slice(1).map((t, i) => `<div class="card"><h4>⛏️ ${t.name}</h4>
-        <p>Break power ${t.power} · damage ${t.damage}</p>
+        <p>Break power ${t.power} · damage ${t.damage}. Goes into your inventory as a real item: hold it in the hotbar to use it.</p>
         ${i + 1 <= ti ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-tool" data-id="${t.id}" ${i + 1 === ti + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
       ${ARMOR_TIERS.slice(1).map((t, i) => `<div class="card"><h4>🛡️ ${t.name}</h4>
-        <p>Defense ${t.defense} (less mob damage)</p>
+        <p>Defense ${t.defense} (less mob damage). Equips into your armor slot.</p>
         ${i + 1 <= ai ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-armor" data-id="${t.id}" ${i + 1 === ai + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
       </div>`;
   } else if (panelTab === 'market') {
@@ -799,11 +1038,17 @@ function renderPanel() {
       <p><b>Objective:</b> ${currentObjective(state).text}</p>
       <p class="row"><b>Fast travel:</b>
         ${Object.entries(ZONES).map(([id, zn]) => `<button class="mcbtn" data-act="travel" data-id="${id}">${zn.name}</button>`).join('')}</p>
-      <p><b>Desktop:</b> click captures mouse · WASD · mouse look · left click break / attack · right click place block ·
-      Space jump · Shift sprint · E talk / collect · I bag · F5 first / third person · Esc cursor<br>
-      <b>Phone:</b> landscape only · joystick · drag right side to look · HIT / JUMP / USE / PLACE</p>
+      <p><b>Desktop:</b> click captures mouse · WASD · mouse look · left click break / attack ·
+      right click place selected block or use crafting table · Space jump · Shift sprint ·
+      E inventory and 2x2 crafting · F talk / collect / use · Q drop one · Ctrl+Q drop whole stack ·
+      1-9 and mouse wheel hotbar · F5 first / third person · Esc cursor<br>
+      <b>Phone:</b> landscape only · joystick · drag right side to look · HIT / JUMP / USE / PLACE ·
+      tap hotbar to select · Inventory button opens the Minecraft inventory, Split tap acts as right click</p>
+      <p class="small">Inventory works like Minecraft: 9 hotbar + 27 main slots, 4 armor slots and an offhand.
+      Most items stack to 64, tools and armor do not stack. Drops are items in the world: walk over them to pick
+      them up. Death drops your whole inventory where you died (or at your island spawn if you died away from home).</p>
       <p class="small">Zones: Private Island (tree, rock, minions, building), Hub (Merchant, Banker, Market Broker, portals),
-      Farm (wheat), Forest (trees, spiders), Mine (cobble, coal, iron, zombies). Iron needs Stone Tools, coal needs Wooden Tools.
+      Farm (wheat), Forest (trees, spiders), Mine (cobble, coal, iron, zombies). Iron needs a Stone Pickaxe in hand, coal needs a Wooden Pickaxe.
       Death and falling into the void cost 10% of purse coins. Banked coins are safe.</p>
       <p class="small">Stats: kills ${state.stats.kills} · deaths ${state.stats.deaths} · items sold ${state.stats.sold} ·
       minion items collected ${state.stats.minionCollected}</p>`;
@@ -817,15 +1062,14 @@ function renderPanel() {
 
 $('panel').addEventListener('click', (e) => {
   const tab = e.target.closest('[data-tab]');
-  if (tab) { panelTab = tab.dataset.tab; renderPanel(); return; }
+  if (tab) { openPanel(tab.dataset.tab); return; }
   const btn = e.target.closest('[data-act]'); if (!btn || btn.disabled) return;
   const act = btn.dataset.act, id = btn.dataset.id, now = Date.now();
   const prev = currentObjective(state).id;
   if (act === 'close') closePanel();
   else if (act === 'travel') { closePanel(); teleport(id); }
-  else if (act === 'craft-planks' && (state.inventory.wood || 0) >= 1) {
-    state.inventory.wood--; state.inventory.planks = (state.inventory.planks || 0) + 4; sfx.pop();
-  } else if (act === 'collect') collectMinion(btn.dataset.kind);
+  else if (act === 'split-mode') { splitMode = !splitMode; }
+  else if (act === 'collect') collectMinion(btn.dataset.kind);
   else if (act === 'upgrade-minion') {
     const m = state.minions[btn.dataset.kind], cost = minionUpgradeCost(btn.dataset.kind, m.tier);
     if (cost && payCost(state, cost)) { m.tier++; toast(`🤖 ${MINION_DEFS[btn.dataset.kind].name} upgraded to tier ${['I', 'II', 'III'][m.tier - 1]}!`, 'gold'); sfx.level(); }
@@ -834,18 +1078,30 @@ $('panel').addEventListener('click', (e) => {
     const n = btn.dataset.n === 'all' ? have : Math.min(1, have);
     if (n > 0) {
       const value = sellValue(id, n, now, act === 'sell-market' ? 'market' : 'npc');
-      state.inventory[id] -= n; state.coins += value; state.stats.sold += n;
+      removeItem(state, id, n); state.coins += value; state.stats.sold += n;
       toast(`🪙 Sold ${n} ${ITEMS[id].name} for ${value} coins`, 'good'); sfx.coin();
     }
   } else if (act === 'buy-market') {
     const cost = buyCost(id, 1, now);
-    if (state.coins >= cost) { state.coins -= cost; state.inventory[id] = (state.inventory[id] || 0) + 1; sfx.coin(); }
+    if (state.coins < cost) toast('🪙 Not enough coins.');
+    else if (!canFit(state, id, 1)) toast('🎒 Inventory full. Nothing charged.');
+    else { state.coins -= cost; addItem(state, id, 1); sfx.coin(); }
   } else if (act === 'buy-tool') {
     const t = TOOL_TIERS.find((x) => x.id === id);
-    if (t && payCost(state, t.cost)) { state.tools = id; toast(`⛏️ ${t.name} equipped! Break power ${t.power}.`, 'gold'); sfx.level(); }
+    const itemId = TOOL_ITEM_BY_TIER[id];
+    if (t && itemId && !canFit(state, itemId, 1)) toast('🎒 Inventory full. Nothing charged.');
+    else if (t && itemId && payCost(state, t.cost)) {
+      addItem(state, itemId, 1);
+      toast(`⛏️ ${ITEMS[itemId].name} added to your inventory. Put it in the hotbar and select it.`, 'gold'); sfx.level();
+    }
   } else if (act === 'buy-armor') {
     const t = ARMOR_TIERS.find((x) => x.id === id);
-    if (t && payCost(state, t.cost)) { state.armor = id; toast(`🛡️ ${t.name} equipped! Defense ${t.defense}.`, 'gold'); sfx.level(); }
+    const itemId = ARMOR_ITEM_BY_TIER[id];
+    if (t && itemId && state.armor[1]) toast('🛡️ Armor slot occupied. Take the old armor off in your inventory first. Nothing charged.');
+    else if (t && itemId && payCost(state, t.cost)) {
+      state.armor[1] = { id: itemId, count: 1 };
+      toast(`🛡️ ${ITEMS[itemId].name} equipped! Defense ${t.defense}.`, 'gold'); sfx.level();
+    }
   } else if (act === 'deposit') {
     const n = bankDeposit(state, btn.dataset.n === 'all' ? state.coins : +btn.dataset.n);
     if (n > 0) { state.stats.banked += n; toast(`🏦 Deposited ${n} coins. Safe from death.`, 'good'); sfx.coin(); }
@@ -860,6 +1116,9 @@ $('panel').addEventListener('click', (e) => {
     const loaded = importCode($('importBox').value);
     if (!loaded) { toast('That save code does not look valid.'); return; }
     state = loaded;
+    itemEntities.length = 0;
+    for (const child of [...itemGroup.children]) itemGroup.remove(child);
+    cursorStack = null; craftGrid.fill(null);
     for (const [key, mesh] of placedMeshes) { scene.remove(mesh); hitTargets.splice(hitTargets.indexOf(mesh), 1); }
     placedMeshes.clear(); state.placed.forEach(drawPlaced);
     hp = skillStats(state.skills).maxHp;
@@ -872,7 +1131,78 @@ $('panel').addEventListener('click', (e) => {
   save(); refreshHud(); checkObjectiveToast(prev);
   if (panelTab) renderPanel();
 });
-$('panelWrap').addEventListener('pointerdown', (e) => { if (e.target === $('panelWrap')) closePanel(); });
+$('panelWrap').addEventListener('pointerdown', (e) => {
+  if (e.target !== $('panelWrap')) return;
+  if (panelTab === 'inventory' && cursorStack) {
+    // Minecraft: clicking outside the inventory drops the held stack.
+    dropStackAtPlayer(cursorStack, true);
+    cursorStack = null; renderCursor(); save(); refreshHud();
+  } else closePanel();
+});
+$('panel').addEventListener('contextmenu', (e) => e.preventDefault());
+// Inventory slot clicks: left whole stack, right half / place one,
+// shift-click hotbar <-> main (armor equips), double-click gathers.
+$('panel').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest?.('[data-inv]');
+  if (!el || panelTab !== 'inventory') return;
+  e.preventDefault();
+  const zone = el.dataset.inv, i = +el.dataset.i;
+  const button = (e.button === 2 || (splitMode && e.button === 0)) ? 'right' : 'left';
+  const prev = currentObjective(state).id;
+  if (zone === 'output') {
+    const g = compactGrid();
+    const r = craftFromGrid(state, g, craftSize, cursorStack, { shift: e.shiftKey });
+    writeGrid(g);
+    if (r.crafted > 0) {
+      cursorStack = r.cursor;
+      state.stats.crafted = (state.stats.crafted || 0) + r.crafted;
+      sfx.pop();
+    }
+  } else if (e.shiftKey && button === 'left') {
+    if (zone === 'inv') {
+      const st = state.slots[i];
+      if (st && ITEMS[st.id].armor && !state.armor[1]) {
+        state.armor[1] = st; state.slots[i] = null; syncCounts(state);
+      } else shiftClick(state, i);
+    } else if (zone === 'craft') {
+      const g = compactGrid();
+      if (g[i]) { const left = addItem(state, g[i].id, g[i].count); g[i] = left ? { id: g[i].id, count: left } : null; writeGrid(g); }
+    } else if (zone === 'armor' && state.armor[i]) {
+      const left = addItem(state, state.armor[i].id, 1);
+      if (!left) state.armor[i] = null;
+    } else if (zone === 'offhand' && state.offhand) {
+      const left = addItem(state, state.offhand.id, state.offhand.count);
+      state.offhand = left ? { id: state.offhand.id, count: left } : null;
+    }
+    sfx.pop();
+  } else {
+    const nowMs = performance.now();
+    const targetStack = zone === 'inv' ? state.slots[i] : null;
+    const isDouble = button === 'left' && cursorStack && targetStack &&
+      targetStack.id === cursorStack.id &&
+      nowMs - lastSlotClick.t < 350 && lastSlotClick.id === cursorStack.id;
+    if (isDouble && zone === 'inv') {
+      gatherStack(state, cursorStack);
+    } else if (zone === 'inv') {
+      cursorStack = clickSlot(state.slots, i, cursorStack, button);
+      syncCounts(state);
+    } else if (zone === 'craft') {
+      const g = compactGrid();
+      cursorStack = clickSlot(g, i, cursorStack, button);
+      writeGrid(g);
+    } else if (zone === 'armor') {
+      if (cursorStack && !ITEMS[cursorStack.id].armor) { toast('🛡️ Only armor goes in armor slots.'); return; }
+      cursorStack = clickSlot(state.armor, i, cursorStack, button);
+    } else if (zone === 'offhand') {
+      const holder = [state.offhand];
+      cursorStack = clickSlot(holder, 0, cursorStack, button);
+      state.offhand = holder[0];
+    }
+    lastSlotClick = { t: nowMs, id: cursorStack?.id || null };
+    sfx.pop();
+  }
+  save(); renderPanel(); renderCursor(); refreshHud(); checkObjectiveToast(prev);
+});
 
 // ---------------- controls ----------------
 const keys = {};
@@ -880,8 +1210,13 @@ let joyVec = { x: 0, y: 0 }, touchJump = false;
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (!started) return;
-  if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 9) { selSlot = n - 1; renderHotbar(); } }
-  if (e.code === 'KeyE' && !panelTab) useAction();
+  if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 9) selectSlot(n - 1); }
+  if (e.code === 'KeyE') {
+    if (panelTab === 'inventory') closePanel();
+    else if (!panelTab) openPanel('inventory');
+  }
+  if (e.code === 'KeyF' && !panelTab) useAction();
+  if (e.code === 'KeyQ' && !panelTab) { e.preventDefault(); dropSelected(e.ctrlKey || e.metaKey); }
   if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); panelTab ? closePanel() : openPanel('inventory'); }
   if (e.code === 'KeyF5' || e.code === 'KeyV') { e.preventDefault(); player.tpp = !player.tpp; toast(player.tpp ? '🎥 Third person' : '🎥 First person'); }
   if (e.code === 'Escape' && panelTab) closePanel();
@@ -889,7 +1224,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('wheel', (e) => {
   if (!started || panelTab) return;
-  selSlot = (selSlot + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length; renderHotbar();
+  selectSlot((state.selected + (e.deltaY > 0 ? 1 : 8)) % 9);
 });
 const canvas = $('c');
 canvas.addEventListener('pointerdown', (e) => {
@@ -992,13 +1327,14 @@ function frame(nowMs) {
     // interact prompt
     const near = nearestInteract();
     $('prompt').classList.toggle('hidden', !near);
-    if (near) $('prompt').textContent = (COARSE ? near.text.replace('E:', 'USE:') : near.text);
+    if (near) $('prompt').textContent = (COARSE ? near.text.replace('F:', 'USE:') : near.text);
     // hp regen
     regenT += dt;
     if (regenT > 1) { regenT = 0; if (hp < stats.maxHp) { hp = Math.min(stats.maxHp, hp + 2); refreshHud(); } }
     posSaveT += dt;
     if (posSaveT > 3) { posSaveT = 0; try { localStorage.setItem(POS_KEY, JSON.stringify({ x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw })); } catch {} }
   }
+  tickDrops(dt, t);
   // mobs
   for (const m of mobs) {
     if (m.respawnAt) { if (t >= m.respawnAt) { m.respawnAt = 0; m.group.visible = true; } else continue; }
@@ -1029,7 +1365,7 @@ function frame(nowMs) {
     m.attackCd = Math.max(0, m.attackCd - dt);
     if (started && !panelTab && player.zone === m.zone && distP < 1.7 && m.attackCd === 0 && player.pos.y < 2) {
       m.attackCd = 1.1;
-      const defense = ARMOR_TIERS[tierIndex(ARMOR_TIERS, state.armor)].defense;
+      const defense = armorDefense(state);
       const dmg = Math.max(1, m.dmg - defense);
       hp -= dmg; sfx.hurt(); toast(`🩸 ${m.kind} hits you for ${dmg}!`);
       if (hp <= 0) die(`A ${m.kind} got you.`);
@@ -1046,7 +1382,8 @@ function frame(nowMs) {
   } else {
     camera.position.copy(eye);
     camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch; camera.rotation.z = 0;
-    avatar.visible = false; hand.visible = toolInHand.visible = started;
+    avatar.visible = false; hand.visible = started;
+    toolInHand.visible = started && !!state.slots[state.selected];
   }
   avatar.position.copy(player.pos); avatar.rotation.y = player.yaw + Math.PI;
   animateWalk(avatar, walkPhase, 1);
@@ -1099,6 +1436,14 @@ if (params.has('shot')) { // screenshot hook: jump straight in, optional zone an
   if (params.has('tpp')) player.tpp = true;
 }
 save();
+// Solo debug and smoke-test hook. Not used by gameplay.
+window.__pawblock = {
+  get state() { return state; },
+  player, itemEntities, spawnDrop, dropSelected, openPanel, closePanel,
+  selectSlot, startGame, teleport, useAction, hitAction, placeAction,
+  get cursor() { return cursorStack; },
+  get panelTab() { return panelTab; },
+};
 </script>
 </body>
 </html>

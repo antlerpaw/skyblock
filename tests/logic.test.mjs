@@ -135,6 +135,8 @@ test('objectives advance in tutorial order', () => {
   s.collections.wood = 3;
   assert.equal(currentObjective(s).id, 'cobble3');
   s.collections.cobble = 3;
+  assert.equal(currentObjective(s).id, 'craft1');
+  s.stats.crafted = 1;
   assert.equal(currentObjective(s).id, 'hub');
   s.flags.visitedHub = true; s.stats.sold = 1; s.collections.wheat = 5;
   s.stats.minionCollected = 1; s.stats.banked = 10; s.skills.mining = xpForNext(1);

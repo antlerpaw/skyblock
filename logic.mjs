@@ -231,6 +231,7 @@ export const deathLoss = (purse) => Math.floor(Math.max(0, purse || 0) * 0.1);
 export const OBJECTIVES = [
   { id: 'wood3',   text: 'Chop 3 Oak Logs from the tree',        check: (s) => (s.collections.wood || 0) >= 3 },
   { id: 'cobble3', text: 'Mine 3 Cobblestone from the rock',     check: (s) => (s.collections.cobble || 0) >= 3 },
+  { id: 'craft1',  text: 'Press E: craft planks, sticks, a table', check: (s) => (s.stats.crafted || 0) >= 1 },
   { id: 'hub',     text: 'Step on the portal and visit the Hub', check: (s) => !!s.flags.visitedHub },
   { id: 'sell1',   text: 'Sell something to the Merchant',       check: (s) => (s.stats.sold || 0) >= 1 },
   { id: 'wheat5',  text: 'Harvest 5 Wheat on the Farm island',   check: (s) => (s.collections.wheat || 0) >= 5 },
@@ -269,7 +270,7 @@ export function freshState(nowMs = Date.now()) {
     },
     placed: [], // {x,y,z,id} blocks the player placed on the private island
     flags: {},
-    stats: { sold: 0, minionCollected: 0, banked: 0, kills: 0, deaths: 0 },
+    stats: { sold: 0, minionCollected: 0, banked: 0, kills: 0, deaths: 0, crafted: 0 },
     lastSeen: nowMs,
     createdAt: nowMs,
   };
