@@ -7,7 +7,13 @@ import {
   bankDeposit, bankWithdraw, deathLoss,
   freshState, sanitizeState, exportCode, importCode,
   currentObjective, canAfford, payCost, portraitBlocked,
+  maxStack, addItem, removeItem, countItem, canFit, clickSlot, shiftClick,
+  gatherStack, matchRecipe, craftFromGrid, returnGridItems, heldStats,
+  armorDefense, createItemEntity, mergeItemEntities, tickItemEntities,
+  PICKUP_DELAY_DROP, PICKUP_DELAY_THROW, ITEM_DESPAWN_SECONDS,
+  ITEM_MERGE_RADIUS, PAWCRAFT_VERSION,
 } from '../logic.mjs';
+import * as pawcraft from '../pawcraft.js';
 
 test('skills: level curve and level up detection', () => {
   assert.equal(levelForXp(0).level, 1);
@@ -97,7 +103,7 @@ test('bank and death loss', () => {
 
 test('save: export and import round trip, broken input rejected', () => {
   const s = freshState(123);
-  s.coins = 777; s.inventory.iron = 5; s.skills.mining = 300;
+  s.coins = 777; addItem(s, 'iron', 5); s.skills.mining = 300;
   s.minions.wood.tier = 2; s.minions.wood.stored = 33;
   s.placed.push({ x: 1, y: 1, z: 2, id: 'planks' });
   const back = importCode(exportCode(s), 456);
@@ -116,7 +122,7 @@ test('save: sanitize repairs broken fields instead of bricking', () => {
   const s = sanitizeState({ coins: -50, skills: { mining: 'x' }, tools: 'nope', minions: { cobble: { tier: 99, stored: 99999 } }, placed: [{ x: 0, y: 0, z: 0, id: 'tnt' }] }, 0);
   assert.equal(s.coins, 0);
   assert.equal(s.skills.mining, 0);
-  assert.equal(s.tools, 'fist');
+  assert.ok(s.slots.every((st) => st === null));
   assert.equal(s.minions.cobble.tier, 3);
   assert.ok(s.minions.cobble.stored <= minionCap(3));
   assert.equal(s.placed.length, 0);
@@ -136,7 +142,7 @@ test('objectives advance in tutorial order', () => {
 });
 
 test('gear costs: afford and pay', () => {
-  const s = freshState(0); s.coins = 100; s.inventory.wood = 10;
+  const s = freshState(0); s.coins = 100; addItem(s, 'wood', 10);
   const cost = { coins: 30, items: { wood: 8 } };
   assert.equal(canAfford(s, cost), true);
   assert.equal(payCost(s, cost), true);
@@ -149,4 +155,239 @@ test('portrait block only for coarse pointers in portrait', () => {
   assert.equal(portraitBlocked({ coarse: true, width: 390, height: 844 }), true);
   assert.equal(portraitBlocked({ coarse: true, width: 844, height: 390 }), false);
   assert.equal(portraitBlocked({ coarse: false, width: 390, height: 844 }), false);
+});
+
+
+test('pawcraft: framework module is the shared core, logic re-exports it', () => {
+  assert.equal(PAWCRAFT_VERSION, '0.1.0');
+  assert.equal(pawcraft.addItem, addItem);
+  assert.equal(pawcraft.matchRecipe, matchRecipe);
+  const inv = pawcraft.createInventory();
+  assert.equal(inv.slots.length, 36);
+  assert.equal(inv.armor.length, 4);
+  assert.equal(inv.offhand, null);
+  assert.equal(inv.selected, 0);
+});
+
+test('inventory: fresh start is empty, no preset hotbar', () => {
+  const s = freshState(0);
+  assert.equal(s.slots.length, 36);
+  assert.ok(s.slots.every((st) => st === null));
+  assert.ok(s.armor.every((st) => st === null));
+  assert.equal(s.offhand, null);
+  assert.deepEqual(s.inventory, {});
+  assert.equal(heldStats(s).name, 'Bare Paw');
+  assert.equal(heldStats(s).power, 1);
+});
+
+test('inventory: stack sizes 64, 16 and 1', () => {
+  assert.equal(maxStack('wood'), 64);
+  assert.equal(maxStack('ender_pearl'), 16);
+  assert.equal(maxStack('egg'), 16);
+  assert.equal(maxStack('snowball'), 16);
+  assert.equal(maxStack('sign'), 16);
+  assert.equal(maxStack('wooden_pickaxe'), 1);
+  assert.equal(maxStack('stone_plates'), 1);
+  const s = freshState(0);
+  assert.equal(addItem(s, 'egg', 20), 0);
+  assert.deepEqual(s.slots.slice(0, 2), [{ id: 'egg', count: 16 }, { id: 'egg', count: 4 }]);
+  assert.equal(addItem(s, 'wooden_pickaxe', 2), 0);
+  assert.equal(countItem(s, 'wooden_pickaxe'), 2);
+  assert.ok(s.slots.filter((st) => st?.id === 'wooden_pickaxe').every((st) => st.count === 1));
+});
+
+test('inventory: addItem merges existing, then hotbar, then main, leftover returned', () => {
+  const s = freshState(0);
+  s.slots[20] = { id: 'wood', count: 60 }; // partial stack in main
+  assert.equal(addItem(s, 'wood', 10), 0);
+  assert.equal(s.slots[20].count, 64); // merged first
+  assert.deepEqual(s.slots[0], { id: 'wood', count: 6 }); // then empty hotbar
+  assert.equal(s.inventory.wood, 70);
+  const full = freshState(0);
+  full.slots = full.slots.map(() => ({ id: 'cobble', count: 64 }));
+  assert.equal(addItem(full, 'wood', 5), 5); // nothing fits, all leftover
+  assert.equal(canFit(full, 'wood', 1), false);
+  assert.equal(addItem(full, 'cobble', 1), 1);
+  assert.equal(removeItem(s, 'wood', 65), 65);
+  assert.equal(countItem(s, 'wood'), 5);
+  assert.equal(s.inventory.wood, 5);
+});
+
+test('inventory: left click whole stack, merge and swap', () => {
+  const slots = Array(36).fill(null);
+  slots[0] = { id: 'wood', count: 30 };
+  let cursor = clickSlot(slots, 0, null, 'left');
+  assert.deepEqual(cursor, { id: 'wood', count: 30 });
+  assert.equal(slots[0], null);
+  cursor = clickSlot(slots, 5, cursor, 'left');
+  assert.equal(cursor, null);
+  assert.deepEqual(slots[5], { id: 'wood', count: 30 });
+  slots[6] = { id: 'wood', count: 50 };
+  cursor = clickSlot(slots, 6, { id: 'wood', count: 30 }, 'left');
+  assert.equal(slots[6].count, 64);
+  assert.deepEqual(cursor, { id: 'wood', count: 16 }); // leftover stays on cursor
+  cursor = clickSlot(slots, 6, { id: 'cobble', count: 3 }, 'left');
+  assert.deepEqual(slots[6], { id: 'cobble', count: 3 });
+  assert.deepEqual(cursor, { id: 'wood', count: 64 }); // swapped
+});
+
+test('inventory: right click splits half (odd: cursor larger) and places one', () => {
+  const slots = Array(36).fill(null);
+  slots[0] = { id: 'wood', count: 7 };
+  let cursor = clickSlot(slots, 0, null, 'right');
+  assert.deepEqual(cursor, { id: 'wood', count: 4 }); // larger half on cursor
+  assert.deepEqual(slots[0], { id: 'wood', count: 3 }); // smaller half stays
+  cursor = clickSlot(slots, 1, cursor, 'right');
+  assert.deepEqual(slots[1], { id: 'wood', count: 1 }); // placed one
+  assert.deepEqual(cursor, { id: 'wood', count: 3 });
+  cursor = clickSlot(slots, 1, cursor, 'right');
+  assert.equal(slots[1].count, 2);
+  slots[2] = { id: 'cobble', count: 1 };
+  cursor = clickSlot(slots, 2, cursor, 'right');
+  assert.deepEqual(slots[2], { id: 'wood', count: 2 }); // different item swaps
+  assert.deepEqual(cursor, { id: 'cobble', count: 1 });
+});
+
+test('inventory: shift-click moves hotbar to main and back with merging', () => {
+  const s = freshState(0);
+  s.slots[0] = { id: 'wood', count: 40 };
+  s.slots[9] = { id: 'wood', count: 50 };
+  assert.equal(shiftClick(s, 0), 40);
+  assert.equal(s.slots[0], null);
+  assert.equal(s.slots[9].count, 64);
+  assert.deepEqual(s.slots[10], { id: 'wood', count: 26 });
+  assert.equal(shiftClick(s, 10), 26);
+  assert.deepEqual(s.slots[0], { id: 'wood', count: 26 }); // back to hotbar
+  assert.equal(s.inventory.wood, 90);
+});
+
+test('inventory: double-click gather pulls stacks into the cursor', () => {
+  const s = freshState(0);
+  s.slots[1] = { id: 'wood', count: 20 };
+  s.slots[15] = { id: 'wood', count: 50 };
+  const cursor = gatherStack(s, { id: 'wood', count: 10 });
+  assert.equal(cursor.count, 64); // capped at max stack
+  assert.equal(countItem(s, 'wood'), 16);
+});
+
+test('inventory: selected tool and armor slots drive stats', () => {
+  const s = freshState(0);
+  addItem(s, 'stone_pickaxe', 1);
+  s.selected = 0;
+  assert.equal(heldStats(s).power, 3);
+  assert.equal(heldStats(s).damage, 8);
+  s.selected = 1; // empty slot: fist again
+  assert.equal(heldStats(s).power, 1);
+  s.armor[1] = { id: 'stone_plates', count: 1 };
+  assert.equal(armorDefense(s), 5);
+});
+
+const gridOf = (size, cells) => {
+  const g = Array(size * size).fill(null);
+  for (const [i, id, count = 1] of cells) g[i] = { id, count };
+  return g;
+};
+
+test('crafting: log to planks, sticks, table, torches, pickaxes', () => {
+  assert.equal(matchRecipe(gridOf(2, [[3, 'wood']]), 2).output.id, 'planks');
+  assert.equal(matchRecipe(gridOf(2, [[3, 'wood']]), 2).output.count, 4);
+  // sticks: 2 planks vertical, slid to the right column
+  assert.equal(matchRecipe(gridOf(2, [[1, 'planks'], [3, 'planks']]), 2).output.id, 'stick');
+  assert.equal(matchRecipe(gridOf(2, [[0, 'planks'], [1, 'planks'], [2, 'planks'], [3, 'planks']]), 2).output.id, 'crafting_table');
+  assert.equal(matchRecipe(gridOf(2, [[0, 'coal'], [2, 'stick']]), 2).output.count, 4);
+  // wooden pickaxe needs the 3x3 table grid
+  const pick = [[0, 'planks'], [1, 'planks'], [2, 'planks'], [4, 'stick'], [7, 'stick']];
+  assert.equal(matchRecipe(gridOf(3, pick), 3).output.id, 'wooden_pickaxe');
+  const stone = [[0, 'cobble'], [1, 'cobble'], [2, 'cobble'], [4, 'stick'], [7, 'stick']];
+  assert.equal(matchRecipe(gridOf(3, stone), 3).output.id, 'stone_pickaxe');
+  // wrong shapes do not match
+  assert.equal(matchRecipe(gridOf(2, [[0, 'planks'], [1, 'planks']]), 2), null);
+  assert.equal(matchRecipe(gridOf(2, []), 2), null);
+});
+
+test('crafting: taking output consumes grid, shift crafts repeatedly', () => {
+  const s = freshState(0);
+  const grid = gridOf(2, [[0, 'wood', 3]]);
+  let r = craftFromGrid(s, grid, 2, null);
+  assert.deepEqual(r.cursor, { id: 'planks', count: 4 });
+  assert.equal(grid[0].count, 2);
+  r = craftFromGrid(s, grid, 2, r.cursor, { shift: true });
+  assert.equal(r.crafted, 2);
+  assert.equal(countItem(s, 'planks'), 8);
+  assert.equal(grid[0], null);
+  // closing returns leftover grid items, reporting what does not fit
+  const full = freshState(0);
+  full.slots = full.slots.map(() => ({ id: 'cobble', count: 64 }));
+  const g2 = gridOf(2, [[0, 'wood', 2]]);
+  assert.deepEqual(returnGridItems(full, g2), [{ id: 'wood', count: 2 }]);
+  assert.equal(g2[0], null);
+});
+
+test('item entities: delays, despawn, merge radius, pickup only what fits', () => {
+  assert.equal(PICKUP_DELAY_DROP, 0.5);
+  assert.equal(PICKUP_DELAY_THROW, 2);
+  assert.equal(ITEM_DESPAWN_SECONDS, 300);
+  assert.equal(ITEM_MERGE_RADIUS, 0.75);
+  const list = [
+    createItemEntity('wood', 40, 0, 0.25, 0),
+    createItemEntity('wood', 20, 0.5, 0.25, 0),
+    createItemEntity('wood', 10, 5, 0.25, 0),
+  ];
+  mergeItemEntities(list);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].count, 60);
+  // thrown item is not picked up before 2 seconds
+  const s = freshState(0);
+  const ents = [createItemEntity('wood', 3, 0, 0.25, 0, { thrown: true })];
+  let r = tickItemEntities(ents, 1, { inventory: s, playerPos: { x: 0, y: 0, z: 0 } });
+  assert.equal(r.pickups.length, 0);
+  r = tickItemEntities(ents, 1.1, { inventory: s, playerPos: { x: 0, y: 0, z: 0 } });
+  assert.deepEqual(r.pickups, [{ id: 'wood', count: 3, meta: null }]);
+  assert.equal(countItem(s, 'wood'), 3);
+  // partial pickup: leftover stays in the world
+  const full = freshState(0);
+  full.slots = full.slots.map(() => ({ id: 'wood', count: 64 }));
+  full.slots[0] = { id: 'wood', count: 62 };
+  const ents2 = [createItemEntity('wood', 10, 0, 0.25, 0)];
+  r = tickItemEntities(ents2, 0.6, { inventory: full, playerPos: { x: 0, y: 0, z: 0 } });
+  assert.equal(r.pickups[0].count, 2);
+  assert.equal(ents2[0].count, 8);
+  // despawn after 5 minutes
+  const ents3 = [createItemEntity('wood', 1, 9, 0.25, 9)];
+  r = tickItemEntities(ents3, 301, {});
+  assert.equal(ents3.length, 0);
+  assert.equal(r.despawned.length, 1);
+});
+
+test('save: old count inventory migrates into real stacks and gear items', () => {
+  const s = sanitizeState({
+    coins: 50, inventory: { dirt: 8, wood: 130, bogus: 5 },
+    tools: 'stone', armor: 'leaf', collections: { wood: 12 },
+  }, 0);
+  assert.equal(countItem(s, 'dirt'), 8);
+  assert.equal(countItem(s, 'wood'), 130);
+  assert.equal(s.inventory.wood, 130);
+  assert.equal(countItem(s, 'stone_pickaxe'), 1); // old tier became an item
+  assert.deepEqual(s.armor[1], { id: 'leaf_wrap', count: 1 });
+  assert.equal(armorDefense(s), 2);
+});
+
+test('save: slots, armor, offhand and selected round trip', () => {
+  const s = freshState(0);
+  addItem(s, 'torch', 12);
+  s.slots[20] = { id: 'crafting_table', count: 1 };
+  s.armor[1] = { id: 'iron_plates', count: 1 };
+  s.offhand = { id: 'torch', count: 3 };
+  s.selected = 4;
+  const back = importCode(exportCode(s), 10);
+  assert.deepEqual(back.slots[0], { id: 'torch', count: 12 });
+  assert.deepEqual(back.slots[20], { id: 'crafting_table', count: 1 });
+  assert.deepEqual(back.armor[1], { id: 'iron_plates', count: 1 });
+  assert.deepEqual(back.offhand, { id: 'torch', count: 3 });
+  assert.equal(back.selected, 4);
+  assert.equal(back.inventory.torch, 12); // offhand not counted as storage
+  // broken stacks are dropped, counts clamped to max stack
+  const broken = sanitizeState({ slots: [{ id: 'wood', count: 999 }, { id: 'nope', count: 3 }, null] }, 0);
+  assert.deepEqual(broken.slots[0], { id: 'wood', count: 64 });
+  assert.equal(broken.slots[1], null);
 });

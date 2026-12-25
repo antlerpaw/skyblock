@@ -1,6 +1,27 @@
 // PawBlock pure game logic. No DOM, no three.js: everything here is unit tested.
-// Original Antler & Paw design. Mechanics inspired by the skyblock genre,
-// all names, numbers and content are our own.
+// Built on the PawCraft framework (vendored pawcraft.js, canonical repo
+// antlerpaw/pawcraft): inventory, crafting and item entity mechanics are
+// shared with the other Antler & Paw games and re-exported from there.
+// This file adds PawBlock content on top: items and prices, skills,
+// collections, minions, market, bank, objectives and saves.
+import {
+  registerItems, emptySlots, emptyArmor, validStack, syncCounts, addItem,
+  removeItem, countItem,
+} from './pawcraft.js';
+export {
+  PAWCRAFT_VERSION, ITEM_DEFS, registerItems, itemDef,
+  HOTBAR_SIZE, MAIN_SIZE, SLOT_COUNT, ARMOR_SIZE, maxStack,
+  emptySlots, emptyArmor, createInventory, makeStack, validStack,
+  syncCounts, countItem, hasItemAnywhere, addItem, canFit, removeItem,
+  clickSlot, shiftClick, gatherStack, gatherToCursor, selectedStack,
+  heldStats, armorDefense, RECIPES, matchRecipe, consumeCraft,
+  craftFromGrid, takeCraftOutput, returnGridItems,
+  PICKUP_DELAY_DROP, PICKUP_DELAY_THROW, ITEM_DESPAWN_SECONDS,
+  ITEM_MERGE_RADIUS, PICKUP_BOX, PICKUP_DELAY_DROPPED_S,
+  PICKUP_DELAY_THROWN_S, ITEM_DESPAWN_S, createItemEntity,
+  canMergeEntities, mergeItemEntities, inPickupBox, tickItemEntities,
+  slotHTML, createHotbarUI, createInventoryUI,
+} from './pawcraft.js';
 
 // ---------- items ----------
 export const ITEMS = {
@@ -13,8 +34,31 @@ export const ITEMS = {
   string: { name: 'String',       icon: '🧵', npc: 4,  market: 7,  skill: 'combat',   xp: 0 },
   dirt:   { name: 'Dirt Block',   icon: '🟫', npc: 1,  market: 2,  skill: null,       xp: 0 },
   planks: { name: 'Paw Planks',   icon: '🟨', npc: 1,  market: 3,  skill: null,       xp: 0 },
+  stick:  { name: 'Stick',        icon: '🥢', npc: 1, market: 2, skill: null,       xp: 0 },
+  crafting_table: { name: 'Crafting Table', icon: '🧰', npc: 4, market: 8, skill: null, xp: 0, block: true },
+  torch:  { name: 'Torch',        icon: '🔦', npc: 2, market: 4, skill: null,       xp: 0, block: true },
+  wooden_pickaxe: { name: 'Wooden Pickaxe', icon: '⛏️', npc: 8,   market: 14,  skill: null, xp: 0, tool: true, power: 2, damage: 5 },
+  stone_pickaxe:  { name: 'Stone Pickaxe',  icon: '⛏️', npc: 30,  market: 50,  skill: null, xp: 0, tool: true, power: 3, damage: 8 },
+  iron_pickaxe:   { name: 'Iron Pickaxe',   icon: '⛏️', npc: 120, market: 200, skill: null, xp: 0, tool: true, power: 5, damage: 13 },
+  paw_pickaxe:    { name: 'Golden Paw Pickaxe', icon: '🐾', npc: 400, market: 650, skill: null, xp: 0, tool: true, power: 8, damage: 20 },
+  leaf_wrap:    { name: 'Leaf Wrap',    icon: '🍃', npc: 20,  market: 35,  skill: null, xp: 0, armor: true, defense: 2 },
+  stone_plates: { name: 'Stone Plates', icon: '🛡️', npc: 90,  market: 150, skill: null, xp: 0, armor: true, defense: 5 },
+  iron_plates:  { name: 'Iron Plates',  icon: '🛡️', npc: 280, market: 460, skill: null, xp: 0, armor: true, defense: 9 },
+  ender_pearl: { name: 'Ender Pearl', icon: '🔮', npc: 50, market: 80, skill: null, xp: 0, max: 16 },
+  egg:         { name: 'Egg',         icon: '🥚', npc: 2,  market: 4,  skill: null, xp: 0, max: 16 },
+  snowball:    { name: 'Snowball',    icon: '❄️', npc: 1,  market: 2,  skill: null, xp: 0, max: 16 },
+  sign:        { name: 'Sign',        icon: '🪧', npc: 3,  market: 6,  skill: null, xp: 0, max: 16 },
 };
-export const RESOURCE_IDS = Object.keys(ITEMS);
+for (const id of ['wood', 'cobble', 'dirt', 'planks']) ITEMS[id].block = true;
+registerItems(ITEMS);
+// Tradable resources shown by the Merchant and the Market. Gear and the
+// stack-to-16 items live in ITEMS but are not market rows.
+export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'bone',
+  'string', 'dirt', 'planks', 'stick', 'crafting_table', 'torch'];
+export const BLOCK_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].block);
+export const TOOL_ITEM_BY_TIER = { wood: 'wooden_pickaxe', stone: 'stone_pickaxe', iron: 'iron_pickaxe', paw: 'paw_pickaxe' };
+export const ARMOR_ITEM_BY_TIER = { leaf: 'leaf_wrap', stone: 'stone_plates', iron: 'iron_plates' };
+
 
 // ---------- skills ----------
 export const SKILLS = ['mining', 'farming', 'foraging', 'combat'];
@@ -76,13 +120,13 @@ export function canAfford(state, cost) {
   if (!cost) return true;
   if ((state.coins || 0) < (cost.coins || 0)) return false;
   for (const [id, n] of Object.entries(cost.items || {}))
-    if ((state.inventory[id] || 0) < n) return false;
+    if (countItem(state, id) < n) return false;
   return true;
 }
 export function payCost(state, cost) {
   if (!canAfford(state, cost)) return false;
   state.coins -= cost.coins || 0;
-  for (const [id, n] of Object.entries(cost.items || {})) state.inventory[id] -= n;
+  for (const [id, n] of Object.entries(cost.items || {})) removeItem(state, id, n);
   return true;
 }
 
@@ -210,11 +254,14 @@ export function freshState(nowMs = Date.now()) {
     version: SAVE_VERSION,
     coins: 25,
     bank: 0,
-    inventory: { dirt: 8 },
+    // Minecraft survival starts with empty hands. No preset hotbar items.
+    slots: emptySlots(),
+    armor: emptyArmor(),
+    offhand: null,
+    selected: 0,
+    inventory: {},
     collections: {},
     skills: { mining: 0, farming: 0, foraging: 0, combat: 0 },
-    tools: 'fist',
-    armor: 'none',
     minions: {
       cobble: { kind: 'cobble', tier: 1, stored: 0, carry: 0 },
       wood:   { kind: 'wood',   tier: 1, stored: 0, carry: 0 },
@@ -236,13 +283,36 @@ export function sanitizeState(raw, nowMs = Date.now()) {
   const num = (v, d = 0) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : d);
   base.coins = num(raw.coins, base.coins);
   base.bank = num(raw.bank);
-  for (const id of RESOURCE_IDS) {
-    if (raw.inventory?.[id] != null) base.inventory[id] = num(raw.inventory[id]);
+  for (const id of Object.keys(ITEMS))
     if (raw.collections?.[id] != null) base.collections[id] = num(raw.collections[id]);
-  }
   for (const s of SKILLS) base.skills[s] = num(raw.skills?.[s]);
-  if (TOOL_TIERS.some((t) => t.id === raw.tools)) base.tools = raw.tools;
-  if (ARMOR_TIERS.some((t) => t.id === raw.armor)) base.armor = raw.armor;
+  // Legacy tier strings from old saves, converted to items below.
+  const legacyTools = TOOL_TIERS.some((t) => t.id === raw.tools) ? raw.tools : 'fist';
+  const legacyArmor = typeof raw.armor === 'string' &&
+    ARMOR_TIERS.some((t) => t.id === raw.armor) ? raw.armor : 'none';
+  if (Array.isArray(raw.slots)) {
+    // Current save format: real slots win, counts are derived from them.
+    base.slots = emptySlots();
+    raw.slots.slice(0, 36).forEach((st, i) => { base.slots[i] = validStack(st); });
+    if (Array.isArray(raw.armor))
+      raw.armor.slice(0, 4).forEach((st, i) => {
+        const v = validStack(st);
+        base.armor[i] = v && ITEMS[v.id].armor ? v : null;
+      });
+    base.offhand = validStack(raw.offhand);
+    base.selected = Math.min(8, num(raw.selected));
+  } else {
+    // Old save migration: inventory was plain counts. Convert them into
+    // real stacks, and turn the old tool/armor tiers into actual items.
+    if (raw.inventory && typeof raw.inventory === 'object')
+      for (const [id, n] of Object.entries(raw.inventory))
+        if (ITEMS[id]) addItem(base, id, num(n));
+    const toolItem = TOOL_ITEM_BY_TIER[legacyTools];
+    if (toolItem) addItem(base, toolItem, 1);
+    const armorItem = ARMOR_ITEM_BY_TIER[legacyArmor];
+    if (armorItem) base.armor[1] = { id: armorItem, count: 1 };
+  }
+  syncCounts(base);
   for (const kind of Object.keys(MINION_DEFS)) {
     const m = raw.minions?.[kind];
     if (!m) continue;
@@ -252,7 +322,7 @@ export function sanitizeState(raw, nowMs = Date.now()) {
   }
   if (Array.isArray(raw.placed))
     base.placed = raw.placed
-      .filter((b) => b && ['dirt', 'cobble', 'planks', 'wood'].includes(b.id) &&
+      .filter((b) => b && BLOCK_IDS.includes(b.id) &&
         [b.x, b.y, b.z].every(Number.isFinite))
       .slice(0, 600)
       .map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), z: Math.round(b.z), id: b.id }));
