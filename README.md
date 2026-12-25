@@ -21,6 +21,8 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-25: PawCraft 0.2.1 synced. Storage-only spending, tier-aware fit checks, shift-click armor equip with swap, armor slot validation in core, and shift-craft until ingredients or space run out, Java style.
+
 - 2026-12-25: Skyblock rules slice. Death now keeps your whole
   inventory, armor and offhand, skyblock style: only 10% of your purse
   coins are lost and banked coins stay safe. Armor is full 4 piece sets
@@ -50,7 +52,7 @@ generated in code. No AI generated graphics anywhere.
   keys, purple tooltip and silent crafting. Armor is chestplate only
   and no longer stacks four times, double click gather works, death
   drops the crafting grid and cursor too, and both survive a refresh.
-  PawCraft 0.2.0 vendored.
+  PawCraft 0.2.1 vendored.
 
 
 - 2026-12-25: Mascot picker. Tap SKIN to choose an original chibi Live2D-style mascot (Oguri, Pai, Lumina, Tao, Raidenka, Gany, Amiya, Arona, Klee, or none), drawn in code with bobbing and blinking, no copied gacha models and no AI graphics. Choice is saved in your browser.

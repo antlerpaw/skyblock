@@ -165,7 +165,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.2.0');
+  assert.equal(PAWCRAFT_VERSION, '0.2.1');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -413,7 +413,7 @@ test('wiki audit: furnace smelts raw iron to ingots, iron tools need ingots', as
   assert.equal(logic.matchRecipe(gridOf(3, rawPick), 3), null); // raw iron does not craft
 });
 
-test('wiki audit: armor slot matching, shift craft capped, recipe book fill', async () => {
+test('wiki audit: armor slot matching, shift craft uncapped, recipe book fill', async () => {
   const logic = await import('../logic.mjs');
   const s = logic.freshState(0);
   s.slots[36] = { id: 'iron_plates', count: 1 }; // helmet slot: no defense
@@ -424,12 +424,12 @@ test('wiki audit: armor slot matching, shift craft capped, recipe book fill', as
   assert.equal(clean.slots[36], null);
   assert.equal(clean.slots[38], null);
   assert.equal(logic.countItem(clean, 'iron_plates'), 2); // moved to storage
-  // shift craft: 64+64 planks in stick slots caps at one output stack
+  // shift craft: 64+64 planks craft until ingredients run out, Java style
   const s2 = logic.freshState(0);
   const grid = gridOf(2, [[0, 'planks', 64], [2, 'planks', 64]]);
   const r = logic.takeCraftOutput(s2, grid, 2, null, { shift: true });
-  assert.equal(r.crafted, 16);
-  assert.equal(logic.countItem(s2, 'stick'), 64);
+  assert.equal(r.crafted, 64);
+  assert.equal(logic.countItem(s2, 'stick'), 256);
   // recipe book ghost then fill
   const s3 = logic.freshState(0);
   const g3 = gridOf(2, []);
