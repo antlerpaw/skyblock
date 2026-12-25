@@ -44,7 +44,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#79a6ff;font-family:"C
 #lockHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#000b;color:#fff;font-weight:700;padding:8px 14px;text-shadow:2px 2px 0 #000}
 /* Panels */
 #panelWrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0008}
-#panel{width:min(680px,96vw);max-height:92vh;overflow:auto;padding:12px}
+#panel{width:min(780px,96vw);max-height:92vh;overflow:auto;padding:12px}
 #panel h2{margin:2px 0 8px;font-size:20px}
 #tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 #tabs .mcbtn{padding:6px 9px;font-size:13px}
@@ -93,7 +93,9 @@ body.touch #touch{display:block}
  #stats{font-size:12px;padding:5px 7px}#hpbar{width:110px}
  #hotbar .slot{width:42px;height:42px}#hotbar .slot .ic{font-size:19px}
  #toasts{bottom:150px}.toast{font-size:13px}
- #topbtns{bottom:auto;top:150px;flex-direction:column}
+ #sidebar{max-width:240px}
+ #topbtns{bottom:auto;top:8px;right:auto;left:50%;transform:translateX(-50%)}
+ #topbtns .mcbtn{padding:6px 7px;font-size:12px}
 }
 </style>
 </head>
@@ -266,7 +268,7 @@ function label(text, x, y, z, scale = 1, color = '#ffe45e') {
   g.font = 'bold 44px "Courier New",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = '#000'; g.fillText(text, 258, 52); g.fillStyle = color; g.fillText(text, 256, 48);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
   s.position.set(x, y, z); s.scale.set(4.6 * scale, 0.86 * scale, 1); scene.add(s); return s;
 }
 
@@ -317,10 +319,10 @@ for (let i = 0; i < 9; i++) {
 }
 // flowers and grass tufts
 for (const z of [ZONES.private, ZONES.farm, ZONES.forest])
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 22; i++) {
     const dx = Math.round((rnd() - .5) * 2 * (z.r - 1)), dz = Math.round((rnd() - .5) * 2 * (z.r - 1));
     if (!inIsland(z, dx, dz)) continue;
-    box(solid([0xffd93b, 0xff6b9d, 0xffffff, 0x58c93f][i % 4]), z.x + dx + .25, 0.18, z.z + dz + .2, .16, .36, .16);
+    box(solid([0xffd93b, 0xff6b9d, 0xffffff, 0x58c93f][i % 4]), z.x + dx + .25, 0.11, z.z + dz + .2, .1, .22, .1);
   }
 
 // ---------------- portals ----------------
@@ -383,7 +385,7 @@ function hitbox(parent, data, w = 0.9, h = 2.1, y = 1.05) {
 const npcs = [];
 function npc(x, z, name, tab, look, line) {
   const g = humanoid(look); g.position.set(x, 0, z); g.rotation.y = 0;
-  label(name, x, 2.75, z, 0.62, '#ffffff');
+  label(name, x, 2.7, z, 0.46, '#ffffff');
   const n = { x, z, name, tab, line, group: g, phase: rnd() * 9 };
   hitbox(g, { type: 'npc', npc: n });
   npcs.push(n); return n;
@@ -401,7 +403,7 @@ for (const [kind, [x, z]] of Object.entries(MINION_SPOTS)) {
   box('planks', x, 0.12, z, 1.7, .24, 1.7);
   const g = humanoid({ ...MINION_LOOK[kind], scale: 0.62 });
   g.position.set(x, 0.24, z);
-  label(MINION_DEFS[kind].name, x, 2.05, z, 0.5, '#aef29a');
+  label(MINION_DEFS[kind].name, x, 2.0, z, 0.4, '#aef29a');
   const view = { kind, x, z, group: g, phase: rnd() * 9 };
   hitbox(g, { type: 'minion', kind }, 1.5, 2.4, 1.1);
   minionViews[kind] = view;
@@ -499,16 +501,16 @@ function groundHeightAt(x, z, feetY) {
 }
 
 // ---------------- player ----------------
-const player = { pos: new THREE.Vector3(0, 0, 3.2), velY: 0, yaw: 0, pitch: -0.08, zone: 'private', tpp: false, onGround: true };
+const player = { pos: new THREE.Vector3(0, 0, 2.2), velY: 0, yaw: 0, pitch: -0.08, zone: 'private', tpp: false, onGround: true };
 try {
   const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
   if (p && [p.x, p.y, p.z].every(Number.isFinite)) { player.pos.set(p.x, Math.max(0, p.y), p.z); player.yaw = p.yaw || 0; }
 } catch {}
 const avatar = humanoid({ shirt: 0xff8fb3, hair: 0xffd93b, pants: 0x7b2ff7 });
 avatar.visible = false;
-const hand = box(solid(0xe8b88a), .55, -.5, -1, .16, .42, .16, camera);
+const hand = box(solid(0xe8b88a), .44, -.44, -.85, .11, .3, .11, camera);
 hand.rotation.x = 0.5; scene.add(camera);
-const toolInHand = box('log', .58, -.28, -1.05, .09, .5, .09, camera);
+const toolInHand = box('log', .46, -.26, -.88, .055, .36, .055, camera);
 toolInHand.rotation.x = 0.9;
 const zoneAt = (x, z) => Object.entries(ZONES).find(([, zn]) => Math.hypot(x - zn.x, z - zn.z) < zn.r + 4)?.[0] || player.zone;
 
@@ -521,8 +523,10 @@ function refreshHud() {
   $('hpfill').style.width = Math.max(0, hp / maxHp * 100) + '%';
   $('hpText').textContent = `${Math.ceil(hp)} / ${maxHp} HP`;
   const nowIdx = objectiveIndex(state);
-  $('objectives').innerHTML = OBJECTIVES.map((o, i) =>
-    `<div class="obj ${o.check(state) ? 'done' : i === nowIdx ? 'now' : ''}">${o.check(state) ? '✔ ' : ''}${o.text}</div>`).join('') +
+  const shown = innerWidth < 900 ? OBJECTIVES.slice(nowIdx, nowIdx + 3) : OBJECTIVES;
+  const offset = innerWidth < 900 ? nowIdx : 0;
+  $('objectives').innerHTML = shown.map((o, j) => { const i = j + offset; return
+    `<div class="obj ${o.check(state) ? 'done' : i === nowIdx ? 'now' : ''}">${o.check(state) ? '✔ ' : ''}${o.text}</div>`; }).join('') +
     `<div class="obj" style="color:#ffe45e;margin-top:5px">🪙 Purse ${fmt(state.coins)} · Bank ${fmt(state.bank)}</div>`;
   renderHotbar();
 }
@@ -575,7 +579,7 @@ function collectMinion(kind) {
 function teleport(zoneId) {
   const zn = ZONES[zoneId];
   const prev = currentObjective(state).id;
-  player.pos.set(zn.x, 0, zn.z + (zoneId === 'private' ? 3.2 : 5.5));
+  player.pos.set(zn.x, 0, zn.z + (zoneId === 'private' ? 2.2 : 5.5));
   player.yaw = 0; player.velY = 0; player.zone = zoneId; portalCd = 2.5;
   if (zoneId === 'hub') state.flags.visitedHub = true;
   sfx.portal(); toast(`🌀 ${zn.name}`);
@@ -585,7 +589,7 @@ function die(reason) {
   const loss = deathLoss(state.coins);
   state.coins -= loss; state.stats.deaths++;
   hp = skillStats(state.skills).maxHp;
-  player.pos.set(0, 0, 3.2); player.yaw = 0; player.velY = 0; player.zone = 'private'; portalCd = 2;
+  player.pos.set(0, 0, 2.2); player.yaw = 0; player.velY = 0; player.zone = 'private'; portalCd = 2;
   toast(`💀 ${reason} Lost ${loss} purse coins. Bank coins are safe.`, 'gold');
   sfx.hurt(); save(); refreshHud();
 }
@@ -1048,8 +1052,8 @@ function frame(nowMs) {
   animateWalk(avatar, walkPhase, 1);
   swing = Math.max(0, swing - dt * 5);
   const sw = Math.sin(swing * Math.PI);
-  hand.position.y = -0.5 + sw * 0.22; hand.rotation.x = 0.5 - sw * 0.9;
-  toolInHand.position.y = -0.28 + sw * 0.3; toolInHand.rotation.x = 0.9 - sw * 1.1;
+  hand.position.y = -0.44 + sw * 0.18; hand.rotation.x = 0.5 - sw * 0.9;
+  toolInHand.position.y = -0.26 + sw * 0.24; toolInHand.rotation.x = 0.9 - sw * 1.1;
   if (!started) { // menu backdrop: slow orbit over the private island
     camera.position.set(Math.sin(t * 0.12) * 17, 8.5, Math.cos(t * 0.12) * 17);
     camera.lookAt(0, 1.2, 0);
