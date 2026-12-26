@@ -356,6 +356,13 @@ export function swapSlots(state, a, b) { pcSwapSlots(state, a, b); syncCounts(st
 export function swapWithOffhand(state, index) { pcSwapWithOffhand(state, index); syncCounts(state); }
 export function swapHands(state) { pcSwapHands(state); syncCounts(state); }
 
+// ---------- chest storage (DAO #576 step 4) ----------
+// One 27 slot chest storage per island, like the single furnace: every
+// placed chest opens the same storage. Slots are plain stacks, saved
+// with the state and sanitized on load.
+export const CHEST_SIZE = 27;
+export const emptyChestSlots = () => Array(CHEST_SIZE).fill(null);
+
 // ---------- furnace (Minecraft smelting) ----------
 // Raw iron smelts into iron ingots, 10 seconds per item. Coal burns
 // 80 seconds (8 items), planks and logs 15, a stick 5.
@@ -646,6 +653,7 @@ export function freshState(nowMs = Date.now()) {
     },
     placed: [], // {x,y,z,id} blocks the player placed on the private island
     furnace: emptyFurnace(),
+    chestSlots: emptyChestSlots(),
     craftGrid: Array(9).fill(null), cursorStack: null,
     flags: {},
     stats: { sold: 0, minionCollected: 0, banked: 0, kills: 0, deaths: 0, crafted: 0 },
@@ -710,6 +718,9 @@ export function sanitizeState(raw, nowMs = Date.now()) {
     base.furnace.progress = Math.min(SMELT_SECONDS, num(raw.furnace.progress));
     base.furnace.fuelLeft = Math.min(80, num(raw.furnace.fuelLeft));
   }
+  if (Array.isArray(raw.chestSlots))
+    base.chestSlots = raw.chestSlots.slice(0, CHEST_SIZE).map(validStack)
+      .concat(Array(CHEST_SIZE).fill(null)).slice(0, CHEST_SIZE);
   if (Array.isArray(raw.craftGrid))
     base.craftGrid = raw.craftGrid.slice(0, 9).map(validStack)
       .concat(Array(9).fill(null)).slice(0, 9);

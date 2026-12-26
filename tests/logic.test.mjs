@@ -646,3 +646,20 @@ test('skyblock checklist #434b: islands loop objectives, shop spread, bank caps,
   assert.deepEqual(minionUpgradeCost('cobble', 2), { coins: 600, items: { cobble: 128 } });
   assert.equal(minionUpgradeCost('wood', 3), null);
 });
+
+test('chest storage #576 step 4: 27 slots persist, broken save sanitized', () => {
+  const s = freshState(0);
+  assert.equal(s.chestSlots.length, 27);
+  assert.ok(s.chestSlots.every((x) => x === null));
+  s.chestSlots[0] = { id: 'cobble', count: 64 };
+  s.chestSlots[26] = { id: 'iron_ingot', count: 3 };
+  const back = sanitizeState(JSON.parse(JSON.stringify(s)), 0);
+  assert.deepEqual(back.chestSlots[0], { id: 'cobble', count: 64 });
+  assert.deepEqual(back.chestSlots[26], { id: 'iron_ingot', count: 3 });
+  const broken = sanitizeState({ chestSlots: [{ id: 'nope', count: 5 }, 'x', { id: 'coal', count: 2 }] }, 0);
+  assert.equal(broken.chestSlots.length, 27);
+  assert.equal(broken.chestSlots[0], null);
+  assert.deepEqual(broken.chestSlots[2], { id: 'coal', count: 2 });
+  const old = sanitizeState({}, 0); // pre-chest saves get empty storage
+  assert.equal(old.chestSlots.length, 27);
+});

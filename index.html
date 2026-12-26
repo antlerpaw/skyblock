@@ -213,6 +213,7 @@ import {
   TOOL_ITEM_BY_TIER, syncCounts,
   REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
 } from './logic.mjs';
+import { createContainerUI } from './pawcraft-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -843,6 +844,7 @@ function placeAction() {
   if (hit?.object.userData.type === 'placed' && !keys.ShiftLeft && !keys.ShiftRight) {
     if (hit.object.userData.block.id === 'crafting_table') { openCraftingTable(); return; }
     if (hit.object.userData.block.id === 'furnace') { openPanel('furnace'); return; }
+    if (hit.object.userData.block.id === 'chest') { openChest(); return; }
   }
   const near = nearestInteract();
   if (near && near.kind !== 'table') { useAction(); return; }
@@ -873,11 +875,38 @@ function openCraftingTable() {
   openPanel('inventory', { keepCraft: true });
 
 }
+// DAO #576 step 4: placed chests open the shared PawCraft chest screen
+// over the persistent 27 slot island storage (state.chestSlots).
+let chestUI = null;
+function openChest() {
+  if (!state.chestSlots) state.chestSlots = Array(27).fill(null);
+  if (!chestUI) {
+    chestUI = createContainerUI({
+      container: { slots: state.chestSlots },
+      inventory: { slots: state.slots },
+      iconFor: (st) => ITEMS[st.id]?.icon || '📦',
+      nameFor: (st) => ITEMS[st.id]?.name || st.id,
+      title: 'Chest',
+      defs: ITEMS,
+      onChange: () => { syncCounts(state); save(); refreshHud(); },
+      onDrop: (st) => dropStackAtPlayer(st, true),
+    });
+    document.body.appendChild(chestUI.el);
+  }
+  if (document.pointerLockElement) document.exitPointerLock();
+  chestUI.update();
+  chestUI.open();
+}
 function nearestInteract() {
   let best = null, bestD = 3.6;
   for (const n of npcs) { const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z); if (d < bestD) { bestD = d; best = { kind: 'npc', npc: n, text: `Right click: Talk to ${n.name}` }; } }
   for (const [kind, v] of Object.entries(minionViews)) { const d = Math.hypot(player.pos.x - v.x, player.pos.z - v.z); if (d < bestD) { bestD = d; best = { kind: 'minion', minion: kind, text: `Right click: Collect ${MINION_DEFS[kind].name} (${state.minions[kind].stored} stored)` }; } }
   for (const b of state.placed) {
+    if (b.id === 'chest') {
+      const d = Math.hypot(player.pos.x - (b.x + .5), player.pos.z - (b.z + .5));
+      if (d < bestD) { bestD = d; best = { kind: 'chest', text: 'Right click: Open Chest' }; }
+      continue;
+    }
     if (b.id === 'furnace') {
       const d = Math.hypot(player.pos.x - (b.x + .5), player.pos.z - (b.z + .5));
       if (d < bestD) { bestD = d; best = { kind: 'furnace', text: 'Right click: Use Furnace' }; }
@@ -896,6 +925,7 @@ function useAction() {
   if (near.kind === 'npc') interactNpc(near.npc);
   else if (near.kind === 'table') openCraftingTable();
   else if (near.kind === 'furnace') openPanel('furnace');
+  else if (near.kind === 'chest') openChest();
   else collectMinion(near.minion);
 }
 function dropSelected(wholeStack) {
