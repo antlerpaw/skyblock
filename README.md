@@ -1,5 +1,7 @@
 # PawBlock
 
+**English** · [Polski](README.pl.md)
+
 A tiny skyblock game in your browser, by Antler & Paw Labs.
 
 Your own floating island, a tree, a rock, three minions that never sleep,

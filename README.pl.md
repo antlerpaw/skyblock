@@ -1,0 +1,242 @@
+# PawBlock
+
+[English](README.md) · **Polski**
+
+🏠 Strona główna Antler & Paw Labs: https://antlerpaw.github.io/
+
+Mała gra skyblock w przeglądarce, od Antler & Paw Labs.
+
+Twoja własna latająca wyspa, drzewo, skała, trzy miniony, które nigdy
+nie śpią, i portal do Huba. Rąb, kop, uprawiaj i walcz, żeby rosnąć
+w siłę: umiejętności, kolekcje, poziomy ekwipunku, rynek monet, który
+się rusza, i bank, który pilnuje twoich pieniędzy, gdy dorwie cię
+zombie.
+
+Zagraj tutaj: https://antlerpaw.github.io/skyblock/
+
+Zbudowane na frameworku PawCraft: https://github.com/antlerpaw/pawcraft
+Wspólny rdzeń mechanik w stylu Minecrafta jest vendoringowany jako
+`pawcraft.js` w tym repo, bajt w bajt identyczny z kanonicznym repo
+PawCraft i z Bedwars, więc gry Antler & Paw dzielą jedną implementację
+ekwipunku, craftingu i item entities zamiast ją dublować.
+
+Oryginalna gra. Gatunek skyblock zainspirował mechaniki, ale każda
+nazwa, wyspa, przedmiot i tekstura są nasze. Tekstury to proceduralny
+pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
+
+## Aktualności
+
+- 2026-12-26: PawCraft 0.6.0, wycinek NPC villagerów, vendor bajt
+  w bajt. Guide Pawa (farmer), Merchant (rzeźnik), Banker
+  (bibliotekarz) i Market Broker (kartograf) mają teraz profesje
+  i wygląd villagerów PawCraft: wielki nos, jedna brew, szata,
+  skrzyżowane ręce, odznaka poziomu. Ceny w monetach zostają
+  skyblockowe, handel szmaragdami to opt-in rdzenia. Testy zielone,
+  uczciwe braki na checkliście PawCraft. Pełne 1:1 jeszcze nie jest
+  deklarowane.
+
+- 2026-12-26: PawCraft 0.5.0 vendoringowany bajt w bajt. Rdzeń
+  survival: prędkości ruchu jak w Javie, obrażenia od upadku,
+  wytrzymałość, tarcza, głód, nasycenie, wyczerpanie, krzywa XP,
+  zbroja, efekty, warzenie, handel, cykl dnia, płyny, ogień, TNT
+  i silnik redstone'a z zanikiem pyłu, repeaterami, komparatorami,
+  pochodniami, tłokami, obserwatorami i hopperami. HUD z sercami,
+  pałkami głodu, zbroją, bąbelkami, paskiem XP i celownikiem.
+  Uwaga skyblockowa: głód i XP w Hypixel Skyblock są customowe,
+  więc waniliowy rdzeń głodu i XP to opt-in per tryb wyspy, nie
+  wymuszony na zapisach.
+
+- 2026-12-26: synchronizacja PawCraft 0.3.0 (DAO #431). Vendoringowany
+  rdzeń niesie teraz wspólną fizykę, voxel raycast, stawianie
+  i helpery kopania, bajt w bajt jak kanoniczny PawCraft i Bedwars.
+  Trafienia środkiem ekranu w Skyblock używają wspólnej stałej
+  zasięgu 4.5 bloku, a stawianie odmawia komórek przecinających
+  wspólne AABB gracza 0.6x1.8. Uczciwe limity: ruch, punkty życia
+  węzłów i kolizje wyspy są nadal lokalne dla gry, pełny ruch 1:1
+  jeszcze nie jest skończony.
+
+- 2026-12-25: synchronizacja PawCraft 0.2.1. Wydawanie tylko
+  z magazynu, sprawdzanie stacków zależne od poziomu, shift-klik
+  zakładania zbroi z zamianą, walidacja slotów zbroi w rdzeniu
+  i shift-craft aż do wyczerpania składników albo miejsca, jak
+  w Javie.
+
+- 2026-12-25: wycinek zasad skyblock. Śmierć zachowuje cały
+  ekwipunek, zbroję i offhand, po skyblockowemu: tracisz tylko 10%
+  monet z sakiewki, a monety w banku są bezpieczne. Zbroja to pełne
+  zestawy 4 części (Leaf, Stone i Iron: hełm, napierśnik, nogawice,
+  buty) z klasycznymi kształtami craftingu z pszenicy, cobble'a
+  i sztabek żelaza, a obrona sumuje się ze wszystkich noszonych
+  części (5, 12 i 23 za pełny zestaw). Merchant sprzedaje pełny
+  zestaw i daje tylko brakujące części. Poziomy kolekcji odblokowują
+  receptury: kamienny kilof i piec na Cobblestone I, zestaw Stone
+  na Cobblestone II, żelazny sprzęt na Raw Iron I, zestaw Iron
+  na Raw Iron II, plus pochodnia, chleb, łuk, tarcza, skrzynia,
+  tabliczka, mączka kostna i zestaw Leaf z własnych kolekcji.
+  Zablokowane receptury zostają w książce receptur wyszarzone
+  z kłódką i wymaganiem i nie craftują się przed odblokowaniem.
+  Podstawy jak deski, patyki, stół i drewniany sprzęt nigdy się
+  nie blokują. Fortune jest osobne per umiejętność: kopanie,
+  uprawa, zbieractwo i walka podnoszą tylko własną szansę na
+  dodatkowe dropy.
+
+Kontakt: pedalator@muse.ai
+
+Stare zapisy zachowują napierśniki, które są teraz slotem klatki
+każdego zestawu.
+
+- 2026-12-25: audyt craftingu według Minecraft Wiki i piec. Raw Iron
+  przetapia się teraz na Iron Ingots w craftowanym piecu (pierścień
+  z 8 cobblestone, 10 sekund na przedmiot, węgiel pali się na 8),
+  a żelazne narzędzia potrzebują sztabek jak w Minecrafcie. Nowe
+  receptury z wiki: skrzynia, chleb, mączka kostna, łuk, tarcza,
+  tabliczka, drewniane/kamienne/żelazne miecze i siekiery, kamienne
+  i żelazne napierśniki. Ekwipunek używa układu Java z podglądem
+  gracza, książką receptur z wyszukiwaniem i duchami wzorów,
+  rozkładaniem przeciąganiem, F zamienia ręce (prawy klik teraz
+  rozmawia i używa rzeczy), klawiszami liczb i Q przy najechaniu,
+  fioletowym tooltipem i cichym craftingiem. Zbroja to tylko
+  napierśnik i nie stackuje się już cztery razy, podwójny klik
+  zbiera, śmierć upuszcza też siatkę craftingu i kursor, a oba
+  przeżywają odświeżenie. PawCraft 0.2.1 vendoringowany.
+
+- 2026-12-25: wybór maskotki. Stuknij SKIN, żeby wybrać oryginalną
+  chibi maskotkę w stylu Live2D (Oguri, Pai, Lumina, Tao, Raidenka,
+  Gany, Amiya, Arona, Klee albo żadna), rysowaną w kodzie z kiwaniem
+  i mruganiem, bez kopiowanych modeli gacha i bez grafiki AI. Wybór
+  zapisuje się w przeglądarce.
+
+- 2026-12-25: ekwipunek jak w Minecrafcie, 1:1. Koniec presetowych
+  przedmiotów hotbara: zaczynasz z pustymi rękami jak w survivalu
+  Minecrafta i rąbiesz pierwsze drzewo pięścią. Prawdziwy ekwipunek:
+  9 slotów hotbara, 27 głównych, 4 zbroi i offhand. Większość
+  przedmiotów stackuje się do 64, narzędzia i zbroja się nie
+  stackują. E otwiera ekwipunek z craftingiem 2x2, postawiony stół
+  craftingu otwiera 3x3. Craftuj deski, patyki, stół craftingu,
+  pochodnie oraz drewniane, kamienne i żelazne kilofy. Lewy klik
+  przenosi całe stacki, prawy dzieli na pół albo stawia jeden,
+  shift-klik przenosi między hotbarem a głównym, podwójny klik
+  zbiera, klik poza upuszcza trzymany stack, Q upuszcza jeden
+  przedmiot, Ctrl+Q cały stack. Zbiory, loot i zniszczone bloki
+  upuszczają item entities w świecie, które się łączą, znikają po
+  5 minutach i zbiera się je przechodząc po nich. Śmierć upuszcza
+  cały ekwipunek. Wybrany slot hotbara to twoja ręka: decyduje
+  o sile niszczenia, obrażeniach i stawianym bloku. Zbudowane na
+  frameworku PawCraft, patrz wyżej.
+
+- 2026-12-25: MVP PawBlock jest live. Prywatna wyspa z celami
+  tutoriala, Hub z Merchantem, Bankerem i Market Brokerem oraz
+  wyspy Farm, Forest i Mine. Cztery umiejętności (Mining, Farming,
+  Foraging, Combat) z poziomami XP, kolekcje z poziomami, trzy
+  miniony (cobble, drewno, pszenica) produkujące online i offline
+  z limitem magazynu, monety, sprzedaż NPC, ruchomy rynek, depozyty
+  bankowe, progresja narzędzi i zbroi, budowanie na wyspie, zombie
+  i pająki, lokalny zapis z kodami eksportu i importu, sterowanie
+  pointer lock na desktopie i dotykowe landscape na telefonie.
+
+## Jak grać
+
+1. Zrąb 3 Oak Logs z drzewa na wyspie, potem wykop 3 Cobblestone
+   ze skały. Panel po prawej zawsze pokazuje cele.
+2. Przejdź przez fioletowy portal do Huba. Rozmawiaj z Merchantem,
+   żeby sprzedawać, z Bankerem, żeby wpłacać monety, i z Market
+   Brokerem, żeby handlować po ruchomych cenach. Portale w Hubie
+   prowadzą na wyspy Farm, Forest i Mine.
+3. Zbieraj pszenicę na Farm, rąb drzewa w Forest (uważaj na pająki)
+   i kop cobble, węgiel i żelazo w Mine (uważaj na zombie). Węgiel
+   wymaga drewnianych narzędzi, żelazo kamiennych albo lepszych.
+4. Trzy miniony na prywatnej wyspie produkują cobble, drewno
+   i pszenicę do własnego magazynu, też gdy cię nie ma. Magazyn ma
+   limit, więc zbieraj często i ulepszaj je dla szybkości i miejsca.
+5. Wydawaj monety i surowce na lepsze narzędzia i zbroję
+   u Merchanta. Kupiony sprzęt to prawdziwy przedmiot: narzędzia
+   trafiają do ekwipunku i działają tylko wybrane w hotbarze,
+   zestawy zbroi zakładają brakujące części do slotów hełmu,
+   napierśnika, nogawek i butów, a obrona sumuje się ze wszystkich
+   noszonych części. Umiejętności rosną podczas gry i dają stałe
+   bonusy, w tym osobne fortune per umiejętność. Kolekcje liczą to,
+   co zbierasz sam, nie to, co kupujesz, a poziomy kolekcji
+   odblokowują receptury (lista w zakładce Skills).
+6. Buduj na wyspie: wybierz blok w hotbarze (ziemia, deski, cobble,
+   kłody, stoły craftingu, pochodnie) i postaw go. Zniszczenie
+   postawionego bloku upuszcza go z powrotem jako przedmiot.
+
+### Ekwipunek i crafting, jak w Minecrafcie
+
+- 9 slotów hotbara, 27 głównych, 4 zbroi, 1 offhand. Puste sloty
+  są naprawdę puste, a liczba pokazuje się tylko powyżej 1.
+- Większość przedmiotów stackuje się do 64. Perły Endera, jajka,
+  śnieżki i tabliczki do 16. Narzędzia i zbroja do 1.
+- Lewy klik podnosi i odkłada całe stacki oraz zamienia różne
+  przedmioty. Prawy klik podnosi połowę stacka (nieparzyste
+  zostawiają mniejszą połowę) albo stawia jeden przedmiot.
+  Shift-klik przenosi stack między hotbarem a głównym ekwipunkiem
+  albo zakłada zbroję. Podwójny klik zbiera każdy stack przedmiotu
+  na kursor. Klik poza ekwipunkiem upuszcza trzymany stack. Na
+  telefonach przełącznik Split działa jak prawy klik.
+- E otwiera ekwipunek z siatką craftingu 2x2. Postawiony stół
+  craftingu otwiera 3x3 (prawy klik na niego albo F obok).
+  Receptury kształtowe mogą ślizgać się po siatce i lustrzanie się
+  odbijać. Receptury: 1 kłoda = 4 deski, 2 deski pionowo = 4 patyki,
+  4 deski = stół craftingu, węgiel nad patykiem = 4 pochodnie,
+  3 deski/cobble/żelazo na górze i 2 patyki w środku = kilof.
+  Zestawy zbroi używają klasycznych kształtów (hełm, napierśnik,
+  nogawice, buty) z pszenicy, cobble'a albo sztabek żelaza. Część
+  receptur jest zablokowana do odblokowania poziomem kolekcji:
+  książka receptur pokazuje je wyszarzone z kłódką i wymaganiem.
+  Shift-klik wyniku craftuje wielokrotnie. Zamknięcie ekwipunku
+  zwraca przedmioty z siatki do torby, a to, co się nie mieści,
+  upada pod nogi.
+- Dropy to item entities: kiwają się i wirują w świecie, łączą
+  z pobliskimi stackami tego samego przedmiotu, można je podnieść
+  po 0.5 sekundy (2 sekundy dla wyrzuconych Q), znikają po
+  5 minutach i tylko to, co się mieści, trafia do ekwipunku.
+  Kolekcje i XP umiejętności liczą się przy podniesieniu, nie przy
+  zbiorze.
+- Stare zapisy migrują automatycznie: ekwipunki oparte na liczbach
+  stają się prawdziwymi stackami, a stare poziomy narzędzi i zbroi
+  prawdziwymi przedmiotami.
+
+Mechaniki podążają za publicznymi opisami wiki:
+[Stack](https://minecraft.fandom.com/wiki/Stack),
+[Crafting Table](https://minecraft.fandom.com/wiki/Crafting_Table)
+i [Item (entity)](https://minecraft.fandom.com/wiki/Item_(entity)).
+
+Śmierć zachowuje cały ekwipunek, zbroję i offhand, po
+skyblockowemu. Odradzasz się na wyspie i tracisz tylko 10% monet
+z sakiewki. Monety w banku są zawsze bezpieczne, więc wpłać przed
+wyprawą do kopalni.
+
+### Sterowanie
+
+Desktop:
+
+- Kliknij grę, żeby złapać mysz, mysz rozgląda, WASD porusza
+- Lewy klik: niszcz, zbieraj, atakuj, rozmawiaj, odbieraj
+- Prawy klik: postaw wybrany blok albo użyj stołu craftingu
+- Spacja: skok, Shift: sprint
+- E: ekwipunek i crafting 2x2, F: rozmawiaj, odbieraj albo używaj
+- Q: upuść jeden przedmiot, Ctrl+Q: upuść cały wybrany stack
+- 1 do 9 i kółko myszy: wybór slotu hotbara
+- F5 albo V: kamera pierwszo/trzecioosobowa, Esc: zamknij albo
+  zwolnij kursor
+
+Telefon (tylko landscape, portrait pokazuje ekran obracania):
+
+- Lewy joystick porusza, przeciąganie prawej strony rozgląda
+- Przyciski HIT, JUMP, USE i PLACE, stuknij hotbar, żeby wybrać
+- Przycisk ekwipunku otwiera ekwipunek Minecrafta; przełącznik
+  Split działa jak prawy klik przy dzieleniu stacków i stawianiu
+  pojedynczych przedmiotów
+
+## Uczciwe limity
+
+- To statyczna gra webowa. Nie ma serwera, konta ani wspólnej
+  ekonomii. Zapis żyje w localStorage przeglądarki, a offline'owy
+  postęp minionów liczy się z prawdziwego czasu po powrocie, jak
+  w grze idle. Ceny rynkowe to deterministyczna funkcja zegara,
+  więc ruszają się dla wszystkich bez serwera, ale nie ma
+  prawdziwego handlu między graczami.
+- Lokalny zapis można edytować. Kody eksportu służą przenoszeniu
+  wyspy między własnymi urządzeniami, nie dowodzeniu czegokolwiek.
+  To przytulna gra o wyspie, nie skarbiec bankowy.
