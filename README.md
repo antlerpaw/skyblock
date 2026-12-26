@@ -21,6 +21,14 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-26: PawCraft 0.5.0 vendored byte-identical. Survival
+  core: Java movement speeds, fall damage, durability, shield,
+  hunger, saturation, exhaustion, XP bar curve, armor, effects,
+  brewing, trading, day cycle, fluids, fire, TNT, and redstone
+  engine with dust decay, repeaters, comparators, torches, pistons,
+  observers and hoppers. HUD UI with hearts, drumsticks, armor,
+  bubbles, XP bar and crosshair. Skyblock note: Hypixel Skyblock hunger and XP are custom, so vanilla hunger and XP core is opt-in per island mode, not forced on saves.
+
 - 2026-12-26: PawCraft 0.3.0 sync (DAO #431). The vendored core now
   carries the common physics, voxel raycast, placement and mining
   helpers, byte identical with canonical PawCraft and Bedwars.
