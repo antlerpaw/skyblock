@@ -165,7 +165,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.2.1');
+  assert.equal(PAWCRAFT_VERSION, '0.3.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -601,4 +601,18 @@ test('fortune: separate per skill, mining no longer boosts crops or logs', () =>
   assert.equal(fortuneForSkill(fighter, 'foraging'), 0);
   assert.equal(fortuneForSkill(fighter, 'alchemy'), 0);
   assert.equal(fortuneForSkill(null, 'mining'), 0);
+});
+
+test('pawcraft 0.3.0 physics helpers re-exported (DAO #431)', async () => {
+  const logic = await import('../logic.mjs');
+  assert.equal(logic.PAWCRAFT_VERSION, '0.3.0');
+  assert.equal(logic.REACH_CREATIVE, 4.5);
+  assert.equal(logic.PLAYER_WIDTH, 0.6);
+  assert.equal(logic.aabbIntersects(
+    logic.blockAABB({ x: 0, y: 0, z: 0 }),
+    logic.playerAABB({ x: 0.5, y: 0, z: 0.5 })), true);
+  const hit = logic.voxelRaycast({ x: 0.5, y: 0.5, z: 0.5 },
+    { x: 0, y: 0, z: -1 }, logic.REACH_CREATIVE,
+    (x, y, z) => z === -2 && x === 0 && y === 0);
+  assert.deepEqual(hit.normal, { x: 0, y: 0, z: 1 });
 });

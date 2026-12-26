@@ -21,6 +21,15 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-26: PawCraft 0.3.0 sync (DAO #431). The vendored core now
+  carries the common physics, voxel raycast, placement and mining
+  helpers, byte identical with canonical PawCraft and Bedwars.
+  Skyblock center hits use the shared 4.5 block reach constant, and
+  placing refuses cells intersecting the shared 0.6x1.8 player AABB.
+  Honest limits: movement, node hit points and island collision are
+  still game local, full 1:1 movement is not done yet.
+
+
 - 2026-12-25: PawCraft 0.2.1 synced. Storage-only spending, tier-aware fit checks, shift-click armor equip with swap, armor slot validation in core, and shift-craft until ingredients or space run out, Java style.
 
 - 2026-12-25: Skyblock rules slice. Death now keeps your whole

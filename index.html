@@ -211,6 +211,7 @@ import {
   hasItemAnywhere, maxStack, createItemEntity, tickItemEntities,
   pickupItemEntities, ARMOR_START, OFFHAND_SLOT,
   TOOL_ITEM_BY_TIER, syncCounts,
+  REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
 } from './logic.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -766,7 +767,7 @@ function die(reason) {
 const raycaster = new THREE.Raycaster();
 function centerHit() {
   raycaster.setFromCamera({ x: 0, y: 0 }, camera);
-  raycaster.far = 6.5;
+  raycaster.far = REACH_CREATIVE; // PawCraft reach, 4.5 blocks
   const hits = raycaster.intersectObjects(hitTargets.filter((t) => {
     let o = t; while (o) { if (!o.visible) return false; o = o.parent; } return true;
   }), false);
@@ -847,6 +848,11 @@ function placeAction() {
   let y = Math.max(0, Math.floor(player.pos.y));
   while (placedMeshes.has(placedKey(cx, y, cz)) && y < 12) y++;
   if (y >= 12) { toast('🧱 That stack is tall enough.'); return; }
+  // PawCraft body box: never place a block inside the 0.6x1.8 player.
+  if (aabbIntersects(blockAABB({ x: cx, y, z: cz }),
+      playerAABB({ x: player.pos.x, y: player.pos.y, z: player.pos.z }))) {
+    toast('🧱 Cannot place a block inside yourself. Step back a little.'); return;
+  }
   const b = { x: cx, y, z: cz, id: st.id };
   state.placed.push(b); drawPlaced(b);
   st.count -= 1;

@@ -23,6 +23,10 @@ export {
   isEmpty, hasItemAnywhere, PICKUP_DELAY_DROP, PICKUP_DELAY_THROW,
   ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS, PICKUP_BOX, ITEM_DESPAWN_S,
   createItemEntity, mergeItemEntities, tickItemEntities, pickupItemEntities,
+  PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_EYE_HEIGHT,
+  REACH_SURVIVAL, REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
+  eyePosition, lookDirection, voxelRaycast, canPlaceBlock, stepPhysics,
+  miningSeconds, breakStage, createMiningState, tickMining,
 } from './pawcraft.js';
 
 // ---------- items ----------
