@@ -434,17 +434,25 @@ function hitbox(parent, data, w = 0.9, h = 2.1, y = 1.05) {
 
 // NPCs
 const npcs = [];
-function npc(x, z, name, tab, look, line) {
+function npc(x, z, name, tab, look, line, profession) {
   const g = humanoid(look); g.position.set(x, 0, z); g.rotation.y = 0;
+  // PawCraft villager design: big nose, unibrow, robe, arms crossed, badge
+  box(solid(0xb57a52), 0, 1.68, .32, .16, .34, .18, g);
+  box(solid(0x2b1c10), 0, 1.94, .26, .44, .08, .03, g);
+  box(solid(look.shirt), 0, .55, 0, .66, .9, .52, g);
+  const p = g.userData.parts;
+  if (p) { p.armL.rotation.x = -1.2; p.armR.rotation.x = -1.2;
+    p.armL.position.set(-.2, 1.15, .3); p.armR.position.set(.2, 1.15, .3); }
+  box(solid(0x2ecc71), 0, .92, .28, .16, .16, .04, g);
   label(name, x, 2.7, z, 0.46, '#ffffff');
-  const n = { x, z, name, tab, line, group: g, phase: rnd() * 9 };
+  const n = { x, z, name, tab, line, profession, group: g, phase: rnd() * 9 };
   hitbox(g, { type: 'npc', npc: n });
   npcs.push(n); return n;
 }
-npc(2.6, 1.6, 'Guide Pawa', 'help', { shirt: 0x4c8a3f, hair: 0x222222 }, 'Chop, mine, portal to the Hub. Your minions never sleep.');
-npc(76, 1.9, 'Merchant', 'shop', { shirt: 0x9c3d2e, hair: 0x777777 }, 'I buy anything. Fair prices, no haggling.');
-npc(84, 1.9, 'Banker', 'bank', { shirt: 0x2e6b9c, hair: 0x111111 }, 'Coins in the bank survive death. Purse coins do not.');
-npc(80, -3.1, 'Market Broker', 'market', { shirt: 0xd9a441, hair: 0x4e3a22 }, 'Prices move every few minutes. Buy low, sell high.');
+npc(2.6, 1.6, 'Guide Pawa', 'help', { shirt: 0x4c8a3f, hair: 0x222222 }, 'Chop, mine, portal to the Hub. Your minions never sleep.', 'farmer');
+npc(76, 1.9, 'Merchant', 'shop', { shirt: 0x9c3d2e, hair: 0x777777 }, 'I buy anything. Fair prices, no haggling.', 'butcher');
+npc(84, 1.9, 'Banker', 'bank', { shirt: 0x2e6b9c, hair: 0x111111 }, 'Coins in the bank survive death. Purse coins do not.', 'librarian');
+npc(80, -3.1, 'Market Broker', 'market', { shirt: 0xd9a441, hair: 0x4e3a22 }, 'Prices move every few minutes. Buy low, sell high.', 'cartographer');
 
 // minions on the private island
 const minionViews = {};

@@ -21,6 +21,8 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-26: PawCraft 0.6.0 villager NPC slice, byte-identical vendor. Guide Pawa (farmer), Merchant (butcher), Banker (librarian) and Market Broker (cartographer) NPCs now carry PawCraft villager professions and design: big nose, unibrow, robe, arms crossed, level badge. Coin prices stay Skyblock custom, emerald trading is core opt-in. Tests green, see PawCraft checklist for honest gaps. Full 1:1 is not claimed yet.
+
 - 2026-12-26: PawCraft 0.5.0 vendored byte-identical. Survival
   core: Java movement speeds, fall damage, durability, shield,
   hunger, saturation, exhaustion, XP bar curve, armor, effects,
