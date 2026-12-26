@@ -9,7 +9,7 @@ import {
   recipeUnlocked, recipeUnlockInfo, collectionRewards, fillRecipeGrid,
   ownsArmorSet, missingArmorPieces, canGrantArmorSet, grantArmorSet,
   freshState, sanitizeState, exportCode, importCode,
-  currentObjective, canAfford, payCost, portraitBlocked,
+  currentObjective, objectiveIndex, OBJECTIVES, minionUpgradeCost, canAfford, payCost, portraitBlocked,
   maxStack, addItem, removeItem, countItem, canFit, clickSlot, shiftClick,
   gatherStack, matchRecipe, takeCraftOutput, returnGridItems, heldStats,
   armorDefense, createItemEntity, mergeItemEntities, tickItemEntities,
@@ -615,4 +615,34 @@ test('pawcraft 0.3.0 physics helpers re-exported (DAO #431)', async () => {
     { x: 0, y: 0, z: -1 }, logic.REACH_CREATIVE,
     (x, y, z) => z === -2 && x === 0 && y === 0);
   assert.deepEqual(hit.normal, { x: 0, y: 0, z: 1 });
+});
+
+test('skyblock checklist #434b: islands loop objectives, shop spread, bank caps, minion upgrades', () => {
+  // Misje: caly tutorial od swiezej wyspy do free play, w kolejnosci.
+  const s = freshState(0);
+  assert.equal(currentObjective(s).id, 'wood3');
+  s.collections.wood = 3; assert.equal(currentObjective(s).id, 'cobble3');
+  s.collections.cobble = 3; assert.equal(currentObjective(s).id, 'craft1');
+  s.stats.crafted = 1; assert.equal(currentObjective(s).id, 'hub');
+  s.flags.visitedHub = true; assert.equal(currentObjective(s).id, 'sell1');
+  s.stats.sold = 1; assert.equal(currentObjective(s).id, 'wheat5');
+  s.collections.wheat = 5; assert.equal(currentObjective(s).id, 'minion1');
+  s.stats.minionCollected = 1; assert.equal(currentObjective(s).id, 'bank1');
+  s.stats.banked = 1; assert.equal(currentObjective(s).id, 'skill2');
+  s.skills.mining = xpForNext(1); assert.equal(currentObjective(s).id, 'free');
+  assert.equal(objectiveIndex(s), OBJECTIVES.length - 1);
+  // Sklep/rynek: kupno zawsze drozsze niz sprzedaz tej samej ilosci (spread),
+  // cena NPC nieruchoma wzgledem czasu.
+  const t = 1767225600000;
+  assert.ok(buyCost('cobble', 10, t) > sellValue('cobble', 10, t, 'market'));
+  assert.equal(sellValue('cobble', 10, t, 'npc'), sellValue('cobble', 10, t + 86400000, 'npc'));
+  // Bank: wplata/wyplata przyciete do salda, nic nie znika.
+  const b = freshState(0); b.coins = 100;
+  assert.equal(bankDeposit(b, 9999), 100); assert.equal(b.coins + b.bank, 100);
+  assert.equal(bankWithdraw(b, 40), 40); assert.equal(b.coins, 40); assert.equal(b.bank, 60);
+  assert.equal(bankWithdraw(b, 9999), 60); assert.equal(b.bank, 0);
+  // Miniony: upgrade kosztuje surowiec swojego rodzaju, max tier bez kosztu.
+  assert.deepEqual(minionUpgradeCost('wheat', 1), { coins: 150, items: { wheat: 40 } });
+  assert.deepEqual(minionUpgradeCost('cobble', 2), { coins: 600, items: { cobble: 128 } });
+  assert.equal(minionUpgradeCost('wood', 3), null);
 });
