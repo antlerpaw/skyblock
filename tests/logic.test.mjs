@@ -8,7 +8,7 @@ import {
   ARMOR_SETS, ARMOR_TIERS, armorSetDefense, canPlaceInArmor, RECIPES,
   recipeUnlocked, recipeUnlockInfo, collectionRewards, fillRecipeGrid,
   ownsArmorSet, missingArmorPieces, canGrantArmorSet, grantArmorSet,
-  freshState, sanitizeState, exportCode, importCode,
+  freshState, sanitizeState, exportCode, importCode, chestSlotsFor, takeChestContents,
   currentObjective, objectiveIndex, OBJECTIVES, minionUpgradeCost, canAfford, payCost, portraitBlocked,
   maxStack, addItem, removeItem, countItem, canFit, clickSlot, shiftClick,
   gatherStack, matchRecipe, takeCraftOutput, returnGridItems, heldStats,
@@ -662,4 +662,25 @@ test('chest storage #576 step 4: 27 slots persist, broken save sanitized', () =>
   assert.deepEqual(broken.chestSlots[2], { id: 'coal', count: 2 });
   const old = sanitizeState({}, 0); // pre-chest saves get empty storage
   assert.equal(old.chestSlots.length, 27);
+});
+
+test('per-chest storage #576 step 5: own 27 slots, legacy migrates, break spills', () => {
+  const s = freshState(0);
+  s.chestSlots[0] = { id: 'cobble', count: 64 }; // legacy island storage
+  const a = chestSlotsFor(s, 1, 0, 2);
+  assert.equal(a.length, 27);
+  assert.deepEqual(a[0], { id: 'cobble', count: 64 }); // migrated, not lost
+  assert.ok(s.chestSlots.every((x) => x === null));
+  const b = chestSlotsFor(s, 5, 0, 2);
+  assert.ok(b.every((x) => x === null)); // second chest is its own
+  b[3] = { id: 'coal', count: 2 };
+  const back = sanitizeState(JSON.parse(JSON.stringify(s)), 0);
+  assert.deepEqual(back.chests['1,0,2'][0], { id: 'cobble', count: 64 });
+  assert.deepEqual(back.chests['5,0,2'][3], { id: 'coal', count: 2 });
+  const broken = sanitizeState({ chests: { '1,0,2': [{ id: 'nope', count: 1 }], 'bad key': [{ id: 'coal', count: 1 }], '2,0,2': 'x' } }, 0);
+  assert.equal(broken.chests['1,0,2'][0], null);
+  assert.equal(broken.chests['bad key'], undefined);
+  assert.equal(broken.chests['2,0,2'], undefined);
+  assert.deepEqual(takeChestContents(back, 5, 0, 2), [{ id: 'coal', count: 2 }]);
+  assert.equal(back.chests['5,0,2'], undefined);
 });

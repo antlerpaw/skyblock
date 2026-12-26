@@ -362,6 +362,29 @@ export function swapHands(state) { pcSwapHands(state); syncCounts(state); }
 // with the state and sanitized on load.
 export const CHEST_SIZE = 27;
 export const emptyChestSlots = () => Array(CHEST_SIZE).fill(null);
+// DAO #576 step 5: every placed chest owns its storage, keyed by position.
+// Legacy saves had one island-wide chestSlots array; it migrates into the
+// first chest opened so nothing is lost.
+export const chestKey = (x, y, z) => `${Math.round(x)},${Math.round(y)},${Math.round(z)}`;
+export function chestSlotsFor(state, x, y, z) {
+  if (!state.chests || typeof state.chests !== 'object') state.chests = {};
+  const key = chestKey(x, y, z);
+  if (!Array.isArray(state.chests[key])) {
+    const legacy = Array.isArray(state.chestSlots) && state.chestSlots.some(Boolean)
+      ? state.chestSlots : null;
+    state.chests[key] = legacy
+      ? legacy.slice(0, CHEST_SIZE).concat(Array(CHEST_SIZE).fill(null)).slice(0, CHEST_SIZE)
+      : emptyChestSlots();
+    if (legacy) state.chestSlots = emptyChestSlots();
+  }
+  return state.chests[key];
+}
+export function takeChestContents(state, x, y, z) {
+  const key = chestKey(x, y, z);
+  const slots = state.chests?.[key];
+  if (state.chests) delete state.chests[key];
+  return Array.isArray(slots) ? slots.filter(Boolean) : [];
+}
 
 // ---------- furnace (Minecraft smelting) ----------
 // Raw iron smelts into iron ingots, 10 seconds per item. Coal burns
@@ -653,7 +676,8 @@ export function freshState(nowMs = Date.now()) {
     },
     placed: [], // {x,y,z,id} blocks the player placed on the private island
     furnace: emptyFurnace(),
-    chestSlots: emptyChestSlots(),
+    chestSlots: emptyChestSlots(), // legacy, migrated into chests on open
+    chests: {}, // "x,y,z" -> 27 slots per placed chest (#576 step 5)
     craftGrid: Array(9).fill(null), cursorStack: null,
     flags: {},
     stats: { sold: 0, minionCollected: 0, banked: 0, kills: 0, deaths: 0, crafted: 0 },
@@ -721,6 +745,12 @@ export function sanitizeState(raw, nowMs = Date.now()) {
   if (Array.isArray(raw.chestSlots))
     base.chestSlots = raw.chestSlots.slice(0, CHEST_SIZE).map(validStack)
       .concat(Array(CHEST_SIZE).fill(null)).slice(0, CHEST_SIZE);
+  if (raw.chests && typeof raw.chests === 'object')
+    for (const [key, slots] of Object.entries(raw.chests).slice(0, 128)) {
+      if (!/^-?\d+,-?\d+,-?\d+$/.test(key) || !Array.isArray(slots)) continue;
+      base.chests[key] = slots.slice(0, CHEST_SIZE).map(validStack)
+        .concat(Array(CHEST_SIZE).fill(null)).slice(0, CHEST_SIZE);
+    }
   if (Array.isArray(raw.craftGrid))
     base.craftGrid = raw.craftGrid.slice(0, 9).map(validStack)
       .concat(Array(9).fill(null)).slice(0, 9);
