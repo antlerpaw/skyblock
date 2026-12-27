@@ -122,13 +122,15 @@ body.touch #touch{display:block}
 #portraitBlock svg{width:110px;height:110px;animation:rotatePhone 1.8s ease-in-out infinite}
 @keyframes rotatePhone{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
 @media(pointer:coarse) and (orientation:portrait){#portraitBlock{display:flex}}
+@media(max-height:500px){#mascotWrap{display:none!important}} /* phone landscape: controls first */
 @media(max-width:900px){
  #sidebar{min-width:150px;max-width:44vw;padding:6px 8px}#sidebar h3{font-size:14px}#sidebar .obj{font-size:11px}
  #stats{font-size:12px;padding:5px 7px}#hpbar{width:110px}
  #hotbar .slot{width:min(42px,9.6vw);height:min(42px,9.6vw)}#hotbar .slot .ic{font-size:19px}.pixicon{width:28px;height:28px}
  #toasts{bottom:150px}.toast{font-size:13px}
- #sidebar{max-width:240px}
+ #sidebar{max-width:205px;top:52px;right:132px}
  #topbtns{bottom:auto;top:8px;right:auto;left:50%;transform:translateX(-50%)}
+ .tbtns{grid-template-columns:56px 56px;bottom:76px}.tbtns button{height:50px}
  #topbtns .mcbtn{padding:6px 7px;font-size:12px}
 }
 </style>
@@ -2549,7 +2551,7 @@ $('tSprint').addEventListener('pointerdown', (e) => { e.preventDefault(); touchS
 let lastT = performance.now(), walkPhase = 0, regenT = 0, posSaveT = 0, lavaTickT = 0;
 function frame(nowMs) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (nowMs - lastT) / 1000); lastT = nowMs;
+  const dt = Math.max(0, Math.min(0.05, (nowMs - lastT) / 1000)); lastT = nowMs;
   const t = nowMs / 1000;
   // portals shimmer
   for (const p of portals) p.mesh.material.opacity = 0.68 + Math.sin(t * 3 + p.x) * 0.18;
@@ -2770,6 +2772,7 @@ if (params.has('shot')) { // screenshot hook: jump straight in, optional zone an
   if (params.get('craft')) { craftSize = 3; openPanel('inventory', { keepCraft: true }); }
   if (params.has('tpp')) player.tpp = true;
   if (params.has('gen')) { player.pos.set(-0.6, 0, 2.6); player.yaw = 1.05; player.pitch = -0.22; }
+  if (params.has('swim')) { player.pos.set(-2, 0.35, 0.5); player.yaw = Math.PI; player.pitch = -0.3; player.tpp = true; }
   if (params.has('mine')) { // crack animation proof shot
     const stage = Math.max(0, Math.min(9, parseInt(params.get('mine')) || 7));
     player.pos.set(1.3, 0, -2.5); player.yaw = -Math.PI / 2; player.pitch = -0.18;

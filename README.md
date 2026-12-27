@@ -23,6 +23,15 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: PawCraft 0.10.1 vendored byte-identical, plus a
+  frame dt clamp: a stale requestAnimationFrame timestamp after
+  a slow load made dt negative and dropped the player under the
+  island to a void death, now fixed in the core and here. New
+  ?shot&swim proof hook puts the player in the generator water
+  in third person. Phone landscape HUD: objectives sidebar no
+  longer overlaps the touch buttons, mascot hides on short
+  screens so controls stay clear. Tests 48/48.
+
 - 2026-12-27: PawCraft 0.10.0 vendored byte-identical, movement
   and cobble generator. The game loop now calls PawCraft
   tickMovement: Ctrl or full joystick sprint at wiki speed,
