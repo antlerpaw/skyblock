@@ -1,0 +1,19 @@
+c:SB LV
+c!SB +SZ
+c:SB K=PawBlock-Skyblock
+c:SB K=island-100/100+hub-portal
+c+SB K=chop+mine+farm+forest
+c:SB K=skills+collections
+c:SB K=minions-3-offline
+c:SB K=market-coins+bank
+c:SB UI K=Play+Inventory-E+Skills+Minions+Menu
+c:SB K=start-empty-hands
+c+SB K=planks+sticks+crafting-table
+c:SB K=WASD-move,mouse-look,L-break,R-place/talk/use
+c:SB K=Space-jump,Shift-sprint,F-swap,Q-drop,1-9/wheel-hotbar
+c:SB K=F5-camera,Esc-cursor,middle-drag-look
+c:SB MB K=landscape,joystick,camera-drag,HIT+JUMP+USE+PLACE
+c:SB K=save-localStorage,export-code,accountx,serverx
+c:SB LK https://antlerpaw.github.io/skyblock/
+c:SZ LK https://antlerpaw.github.io/pawsnap-hub/cipher.html
+c:GH LK https://github.com/antlerpaw/skyblock
