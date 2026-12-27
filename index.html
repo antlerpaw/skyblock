@@ -236,7 +236,7 @@ import {
   REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
   breakSecondsFor, createMiningState, tickMining,
   tickMovement, tickFluidInteractions,
-  createFluidWorld, advanceFluidWorld, setFluidCell,
+  createFluidWorld, advanceFluidWorld, setFluidCell, notifyFluidNeighborUpdate,
 } from './logic.mjs';
 import { createContainerUI, drawItemIcon, hasItemIcon } from './pawcraft-ui.js';
 
@@ -608,6 +608,10 @@ state.placed.forEach(drawPlaced);
 // the middle and tickFluidInteractions resolves the contact,
 // flowing lava meeting water forms cobblestone and the lava
 // source stays, so mining the cobble restarts the cycle.
+// Settled fluid schedules nothing (PawCraft 0.17.0 neighbour
+// updates): mining the cobble is the block update that wakes
+// the water beside it and, through the flowing-lava cell,
+// the lava source, so the cycle restarts only when mined.
 // Honest gap: the trough is too short for a level 7 water
 // front, so the flowing-lava cell is a barrier in the fluid
 // model and the reflow cell is inserted on the lava tick
@@ -1670,6 +1674,11 @@ function breakPlaced(b) {
     const mesh = placedMeshes.get(key); scene.remove(mesh); placedMeshes.delete(key);
     hitTargets.splice(hitTargets.indexOf(mesh), 1);
     GEN.block = null;
+    // Block update: wake the water beside the mined cobble and
+    // the lava source beside the flowing-lava cell, or the
+    // settled generator would never reflow again.
+    notifyFluidNeighborUpdate(GEN.fluid, GEN.x, GEN.y, GEN.z);
+    notifyFluidNeighborUpdate(GEN.fluid, GEN.x - 1, GEN.y, GEN.z);
     spawnDrop('cobble', 1, b.x + .5, b.y + .7, b.z + .5, { collection: true, xp: true });
     spawnParticles('cobble', b.x + .5, b.y + .5, b.z + .5, 34, 0.9, 3);
     sfx.breakBlock(); toast('⛏ Cobblestone! The lava is already flowing back.', 'good');

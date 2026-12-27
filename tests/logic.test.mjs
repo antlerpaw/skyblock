@@ -166,7 +166,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.16.0');
+  assert.equal(PAWCRAFT_VERSION, '0.17.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -606,7 +606,7 @@ test('fortune: separate per skill, mining no longer boosts crops or logs', () =>
 
 test('pawcraft 0.5.0 physics helpers re-exported (DAO #431)', async () => {
   const logic = await import('../logic.mjs');
-  assert.equal(logic.PAWCRAFT_VERSION, '0.16.0');
+  assert.equal(logic.PAWCRAFT_VERSION, '0.17.0');
   assert.equal(logic.REACH_CREATIVE, 4.5);
   assert.equal(logic.PLAYER_WIDTH, 0.6);
   assert.equal(logic.aabbIntersects(
@@ -828,4 +828,40 @@ test('fluid loop wiring: generator world ticks per frame dt', async () => {
   assert.equal(world.tick, 30);
   assert.ok(due.some((d) => d.type === 'lava'));
   assert.equal(logic.GAME_TICKS_PER_SECOND, 20);
+});
+
+test('fluid neighbour updates: generator settles, mining wakes the cycle', async () => {
+  const logic = await import('../logic.mjs');
+  // Same trough model as index.html, cobble already formed in
+  // the middle cell (solid), so the fluid settles and the
+  // schedule empties instead of waking every lava rate.
+  const cobble = new Set(['-4,0,0']);
+  const world = logic.createFluidWorld({
+    solid: (x, y, z) => y < 0 || cobble.has(`${x},${y},${z}`) ||
+      (y === 0 && z !== 0 && x >= -6 && x <= -2) ||
+      (y === 0 && z === 0 && (x === -7 || x === -1 || x === -5)),
+    cells: new Map([
+      ['-6,0,0', { type: 'lava', source: true }],
+      ['-3,0,0', { type: 'water', source: false, level: 1 }],
+      ['-2,0,0', { type: 'water', source: true }],
+    ]),
+  });
+  for (let f = 0; f < 60 * 4; f++) logic.advanceFluidWorld(world, 1 / 60);
+  assert.equal(world.scheduled.size, 0);
+  assert.equal(world.cells.has('-4,0,0'), false);
+  // Mining the cobble without a block update changes nothing.
+  cobble.clear();
+  for (let f = 0; f < 60 * 2; f++) logic.advanceFluidWorld(world, 1 / 60);
+  assert.equal(world.cells.has('-4,0,0'), false);
+  // The mining block updates from index.html: water refills
+  // the middle on its 5 tick clock, lava is due 30 ticks out.
+  logic.notifyFluidNeighborUpdate(world, -4, 0, 0);
+  logic.notifyFluidNeighborUpdate(world, -5, 0, 0);
+  let lavaDueAt = null;
+  for (let f = 0; f < 60 * 3 && lavaDueAt === null; f++) {
+    const r = logic.advanceFluidWorld(world, 1 / 60);
+    if (r.due.some((d) => d.type === 'lava')) lavaDueAt = world.tick;
+  }
+  assert.equal(world.cells.get('-4,0,0')?.type, 'water');
+  assert.ok(lavaDueAt !== null);
 });

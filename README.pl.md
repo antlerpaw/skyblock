@@ -26,6 +26,16 @@ pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
 
 ## Aktualności
 
+- 2026-12-27: PawCraft 0.17.0 zvendorowane bajt-identycznie,
+  aktualizacje sąsiadów płynów: uspokojony płyn generatora
+  nic nie planuje, a wykopanie bruku jest aktualizacją bloku
+  (notifyFluidNeighborUpdate), która budzi wodę obok i źródło
+  lawy, więc cykl startuje po wykopaniu zamiast na okresowym
+  timerze. Testy 52/52. Uczciwa luka: koryto jest za krótkie
+  na front wody poziomu 7, więc komórka płynącej lawy jest
+  barierą w modelu płynów, a komórka powrotu jest wstawiana
+  na ticku lawy, pełne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.16.0 zvendorowane bajt-identycznie,
   a generator bruku jest podpięty w pętlę klatek: świat płynów
   PawCraft ticka per klatka przez advanceFluidWorld(dt) przy

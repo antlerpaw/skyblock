@@ -23,6 +23,17 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: PawCraft 0.17.0 vendored byte-identical, fluid
+  neighbour updates: settled generator fluid schedules
+  nothing, and mining the cobble is the block update
+  (notifyFluidNeighborUpdate) that wakes the water beside it
+  and the lava source, so the cycle restarts when mined
+  instead of on a periodic timer. Tests 52/52. Honest gap:
+  the trough is too short for a level 7 water front, so the
+  flowing-lava cell is a barrier in the fluid model and the
+  reflow cell is inserted on the lava tick, full 1:1 is not
+  claimed.
+
 - 2026-12-27: PawCraft 0.16.0 vendored byte-identical and the
   cobble generator is wired into the frame loop: a PawCraft
   fluid world ticks per frame via advanceFluidWorld(dt) at

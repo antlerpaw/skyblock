@@ -35,7 +35,7 @@ export {
   brewPotion, createTrade, doTrade, timeOfDay, canMobSpawn, canHarvest,
   fluidFlow, fluidContact, tickFluidInteractions, tickFluidSources, tickFluidFlow,
   FLUID_TICK_RATES, fluidTickRate, createFluidWorld, setFluidCell, tickFluidWorld,
-  GAME_TICKS_PER_SECOND, advanceFluidWorld, explosionDamage, portalFrameValid, createRedstone, rsSet,
+  GAME_TICKS_PER_SECOND, advanceFluidWorld, notifyFluidNeighborUpdate, explosionDamage, portalFrameValid, createRedstone, rsSet,
   rsGet, rsTick, rsPower, containerSignal,
   createVillager, villagerTrade, villagerRestock, villagerDesign,
   villagerGossip, villagerBreed, createWanderingTrader, raidWaves,
