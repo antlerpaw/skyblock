@@ -26,6 +26,17 @@ pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
 
 ## Aktualności
 
+- 2026-12-27: PawCraft 0.16.0 zvendorowane bajt-identycznie,
+  a generator bruku jest podpięty w pętlę klatek: świat płynów
+  PawCraft ticka per klatka przez advanceFluidWorld(dt) przy
+  20 TPS, woda naprawdę wpływa w środkową komórkę na swoim
+  zegarze 5 ticków (widoczna, można pływać), lawa wraca i bruk
+  powstaje na zegarze lawy 30 ticków zamiast starego timera
+  1,2 s. Testy 51/51. Uczciwa luka: koryto jest za krótkie na
+  front wody poziomu 7, więc komórka płynącej lawy jest
+  barierą w modelu płynów, a komórka powrotu jest wstawiana
+  na ticku lawy, pełne 1:1 nie jest deklarowane.
+
 - 2026-12-27: licznik fps w HUD obok HP (okno 500 ms), a panel celów
   PAWBLOCK jest węższy i niższy na niskich ekranach landscape, żeby
   napisy w świecie, np. generatora cobble, mniej chowały się pod

@@ -166,7 +166,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.15.0');
+  assert.equal(PAWCRAFT_VERSION, '0.16.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -606,7 +606,7 @@ test('fortune: separate per skill, mining no longer boosts crops or logs', () =>
 
 test('pawcraft 0.5.0 physics helpers re-exported (DAO #431)', async () => {
   const logic = await import('../logic.mjs');
-  assert.equal(logic.PAWCRAFT_VERSION, '0.15.0');
+  assert.equal(logic.PAWCRAFT_VERSION, '0.16.0');
   assert.equal(logic.REACH_CREATIVE, 4.5);
   assert.equal(logic.PLAYER_WIDTH, 0.6);
   assert.equal(logic.aabbIntersects(
@@ -800,4 +800,32 @@ test('movement wiring: tickMovement sprint, sneak, swim, fall via logic', async 
   for (let i = 0; i < 200 && !drop.onGround; i++)
     r = logic.tickMovement(drop, {}, .05, ground, {});
   assert.equal(r.fallDamage, 5);
+});
+
+test('fluid loop wiring: generator world ticks per frame dt', async () => {
+  const logic = await import('../logic.mjs');
+  // Same trough model as index.html: lava source, flowing
+  // water, water source, flowing-lava cell as barrier.
+  const world = logic.createFluidWorld({
+    solid: (x, y, z) => y < 0 || (y === 0 && z !== 0 && x >= -6 && x <= -2) ||
+      (y === 0 && z === 0 && (x === -7 || x === -1 || x === -5)),
+    cells: new Map([
+      ['-6,0,0', { type: 'lava', source: true }],
+      ['-3,0,0', { type: 'water', source: false, level: 1 }],
+      ['-2,0,0', { type: 'water', source: true }],
+    ]),
+  });
+  // 14 frames at 60 fps: 4 game ticks, middle still dry.
+  for (let f = 0; f < 14; f++) logic.advanceFluidWorld(world, 1 / 60);
+  assert.equal(world.cells.has('-4,0,0'), false);
+  // Frame 15 is game tick 5, the water tick: middle fills.
+  logic.advanceFluidWorld(world, 1 / 60);
+  assert.equal(world.cells.get('-4,0,0')?.type, 'water');
+  // Lava is not due until tick 30 (1.5 s), then it acts.
+  let due = [];
+  for (let f = 0; f < 120 && world.tick < 30; f++)
+    due = logic.advanceFluidWorld(world, 1 / 60).due;
+  assert.equal(world.tick, 30);
+  assert.ok(due.some((d) => d.type === 'lava'));
+  assert.equal(logic.GAME_TICKS_PER_SECOND, 20);
 });

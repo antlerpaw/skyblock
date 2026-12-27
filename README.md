@@ -23,6 +23,17 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: PawCraft 0.16.0 vendored byte-identical and the
+  cobble generator is wired into the frame loop: a PawCraft
+  fluid world ticks per frame via advanceFluidWorld(dt) at
+  20 TPS, water really flows into the middle cell on its
+  5 tick clock (visible, swimmable), lava reflows and cobble
+  forms on the lava 30 tick clock instead of the old 1.2 s
+  timer. Tests 51/51. Honest gap: the trough is too short for
+  a level 7 water front, so the flowing-lava cell is a barrier
+  in the fluid model and the reflow cell is inserted on the
+  lava tick, full 1:1 is not claimed.
+
 - 2026-12-27: fps counter in the HUD next to HP (500 ms window), and
   the PAWBLOCK objectives sidebar is narrower and shorter on short
   landscape screens so world labels like the cobble generator are
