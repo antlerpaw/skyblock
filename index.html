@@ -133,6 +133,13 @@ body.touch #touch{display:block}
  .tbtns{grid-template-columns:56px 56px;bottom:76px}.tbtns button{height:50px}
  #topbtns .mcbtn{padding:6px 7px;font-size:12px}
 }
+@media(max-width:900px) and (max-height:500px){
+ /* short landscape: narrower, shorter objectives sidebar so world
+    labels (cobble generator) are not hidden under the PAWBLOCK panel */
+ #sidebar{max-width:172px;min-width:0;padding:5px 7px}
+ #sidebar h3{font-size:13px;margin-bottom:3px}
+ #sidebar .obj{font-size:10px;line-height:1.35}
+}
 </style>
 </head>
 <body>
@@ -144,7 +151,7 @@ body.touch #touch{display:block}
     <div>🪙 <span id="coins">0</span> &nbsp;🏦 <span id="bank">0</span></div>
     <div id="zoneName">Private Island</div>
     <div id="hpbar"><div id="hpfill"></div></div>
-    <div id="hpText">100 / 100</div>
+    <div><span id="hpText">100 / 100</span> · <span id="fps">-- fps</span></div>
   </div>
   <div id="sidebar"><h3>🐾 PAWBLOCK</h3><div id="objectives"></div></div>
   <div id="prompt" class="hidden"></div>
@@ -2549,9 +2556,14 @@ $('tSprint').addEventListener('pointerdown', (e) => { e.preventDefault(); touchS
 
 // ---------------- game loop ----------------
 let lastT = performance.now(), walkPhase = 0, regenT = 0, posSaveT = 0, lavaTickT = 0;
+let fpsFrames = 0, fpsT = performance.now(); // fps HUD, 500ms window
 function frame(nowMs) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.05, (nowMs - lastT) / 1000)); lastT = nowMs;
+  fpsFrames++;
+  if (nowMs - fpsT >= 500) { $('fps').textContent =
+    Math.round(fpsFrames * 1000 / (nowMs - fpsT)) + ' fps';
+    fpsFrames = 0; fpsT = nowMs; }
   const t = nowMs / 1000;
   // portals shimmer
   for (const p of portals) p.mesh.material.opacity = 0.68 + Math.sin(t * 3 + p.x) * 0.18;

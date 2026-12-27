@@ -73,3 +73,9 @@ test('skyblock tools armor food icons are the shared PawCraft sprites', () => {
   assert.match(ui, /export function itemIconPixels/);
   assert.match(ui, /golden_apple: 'apple'/);
 });
+
+test('skyblock fps HUD and short-landscape sidebar', () => {
+  assert.match(html, /id="fps"/);
+  assert.match(html, /fpsFrames \* 1000 \/ \(nowMs - fpsT\)/);
+  assert.match(html, /@media\(max-width:900px\) and \(max-height:500px\)\{[\s\S]*?#sidebar\{max-width:172px/);
+});

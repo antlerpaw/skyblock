@@ -26,6 +26,12 @@ pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
 
 ## Aktualności
 
+- 2026-12-27: licznik fps w HUD obok HP (okno 500 ms), a panel celów
+  PAWBLOCK jest węższy i niższy na niskich ekranach landscape, żeby
+  napisy w świecie, np. generatora cobble, mniej chowały się pod
+  nim. Dowód screenshot 740x360, testy 49/49. Uczciwy brak: napis
+  generatora dalej może wejść pod panel zależnie od kąta kamery.
+
 - 2026-12-26: PawCraft 0.6.0, wycinek NPC villagerów, vendor bajt
   w bajt. Guide Pawa (farmer), Merchant (rzeźnik), Banker
   (bibliotekarz) i Market Broker (kartograf) mają teraz profesje

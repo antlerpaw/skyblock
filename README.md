@@ -23,6 +23,13 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: fps counter in the HUD next to HP (500 ms window), and
+  the PAWBLOCK objectives sidebar is narrower and shorter on short
+  landscape screens so world labels like the cobble generator are
+  less hidden under it. Screenshot proof at 740x360, tests 49/49.
+  Honest gap: the generator label can still slide under the sidebar
+  depending on camera angle, it is a world sprite.
+
 - 2026-12-27: PawCraft 0.10.1 vendored byte-identical, plus a
   frame dt clamp: a stale requestAnimationFrame timestamp after
   a slow load made dt negative and dropped the player under the
