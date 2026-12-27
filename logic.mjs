@@ -33,7 +33,7 @@ export {
   tickSurvival, xpForLevel, xpToNextLevel, levelFromXp, addXp, spendLevels,
   splitXpOrbs, enchantingOffers, armorReducedDamage, applyEffect,
   brewPotion, createTrade, doTrade, timeOfDay, canMobSpawn, canHarvest,
-  fluidFlow, fluidContact, tickFluidInteractions, explosionDamage, portalFrameValid, createRedstone, rsSet,
+  fluidFlow, fluidContact, tickFluidInteractions, tickFluidSources, tickFluidFlow, explosionDamage, portalFrameValid, createRedstone, rsSet,
   rsGet, rsTick, rsPower, containerSignal,
   createVillager, villagerTrade, villagerRestock, villagerDesign,
   villagerGossip, villagerBreed, createWanderingTrader, raidWaves,
