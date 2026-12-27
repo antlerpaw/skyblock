@@ -352,14 +352,21 @@ function box(mat, x, y, z, sx = 1, sy = 1, sz = 1, parent = scene) {
   m.position.set(x, y, z); m.scale.set(sx, sy, sz); parent.add(m); return m;
 }
 const solid = (color) => new THREE.MeshLambertMaterial({ color });
-function label(text, x, y, z, scale = 1, color = '#ffe45e') {
+function label(text, x, y, z, scale = 1, color = '#ffe45e', opts = {}) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
   const g = cv.getContext('2d');
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 512, 96);
-  g.font = 'bold 44px "Courier New",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // Auto-fit: Courier New advance is 0.6em, so long lines shrink
+  // instead of clipping at the canvas edge (the generator hint
+  // "lava + water = cobble, mine it!" lost both ends at 44px).
+  const fontPx = Math.min(44, Math.floor(496 / (text.length * 0.6)));
+  g.font = `bold ${fontPx}px "Courier New",monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = '#000'; g.fillText(text, 258, 52); g.fillStyle = color; g.fillText(text, 256, 48);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: opts.depthTest !== false }));
+  // opts.depthTest=false + renderOrder: label stays readable even
+  // when a tree canopy sits between the camera and the label.
+  if (opts.depthTest === false) s.renderOrder = 20;
   s.position.set(x, y, z); s.scale.set(4.6 * scale, 0.86 * scale, 1); scene.add(s); return s;
 }
 
@@ -617,8 +624,10 @@ const GEN = { x: -4, y: 0, z: 0, block: null, timer: 0 };
   box(lavaFlowMat, -4.5, .22, .5, .96, .44, .96); // flowing lava
   box(waterMat, -2.5, .26, .5, .96, .52, .96);    // flowing water
   box(waterMat, -1.5, .3, .5, .96, .6, .96);      // water source cell -2
-  label('COBBLE GENERATOR', -4, 2.2, .5, 0.62, '#ffb35c');
-  label('lava + water = cobble, mine it!', -4, 1.55, .5, 0.4, '#ffffff');
+  // depthTest off: the starter tree canopy occludes these from
+  // the spawn-side view at 740x360, the hint must stay readable.
+  label('COBBLE GENERATOR', -4, 2.2, .5, 0.62, '#ffb35c', { depthTest: false });
+  label('lava + water = cobble, mine it!', -4, 1.55, .5, 0.52, '#ffffff', { depthTest: false });
 }
 function formGeneratorCobble() {
   const key = placedKey(GEN.x, GEN.y, GEN.z);

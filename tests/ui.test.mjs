@@ -81,3 +81,17 @@ test('skyblock fps HUD and short-landscape sidebar', () => {
   assert.match(html, /#sidebar\{max-width:172px;min-width:0;right:8px;top:46px/, 'short landscape sidebar hugs right edge, clear of generator label');
   assert.match(html, /#sidebar \.obj\{display:none;[^}]*\}[\s\S]*?#sidebar \.obj\.now\{display:block\}/, 'short landscape sidebar shows current objective only');
 });
+
+test('skyblock generator labels: text auto-fits canvas, tree cannot occlude', () => {
+  // Courier New advance is 0.6em: at the old fixed 44px the 31-char
+  // hint needed 818px on a 512px canvas and lost both ends.
+  assert.match(html, /const fontPx = Math\.min\(44, Math\.floor\(496 \/ \(text\.length \* 0\.6\)\)\)/);
+  const hint = 'lava + water = cobble, mine it!';
+  const fontPx = Math.min(44, Math.floor(496 / (hint.length * 0.6)));
+  assert.ok(hint.length * 0.6 * fontPx <= 496, 'hint fits the 512px label canvas');
+  // Both generator labels render through the starter tree canopy.
+  assert.match(html, /label\('COBBLE GENERATOR', -4, 2\.2, \.5, 0\.62, '#ffb35c', \{ depthTest: false \}\)/);
+  assert.match(html, /label\('lava \+ water = cobble, mine it!', -4, 1\.55, \.5, 0\.52, '#ffffff', \{ depthTest: false \}\)/);
+  assert.match(html, /depthTest: opts\.depthTest !== false/);
+  assert.match(html, /if \(opts\.depthTest === false\) s\.renderOrder = 20/);
+});
