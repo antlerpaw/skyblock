@@ -19,3 +19,4 @@ c:SZ LK https://antlerpaw.github.io/pawsnap-hub/cipher.html
 c:GH LK https://github.com/antlerpaw/skyblock
 c:SB PC-0.16.0 K=generator-fluid-loop+20TPS+water5+lava30,1:1-NIE
 c:SB PC-0.17.0 K=generator-neighbour-update+settled-scheduled-0+mine-wake,1:1-NIE
+c:SB PC-0.21.0 K=vendor+brewing-stand-400t+fuel20,map-stand-0,1:1-NIE

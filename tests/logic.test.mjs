@@ -166,7 +166,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.20.0');
+  assert.equal(PAWCRAFT_VERSION, '0.21.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -606,7 +606,7 @@ test('fortune: separate per skill, mining no longer boosts crops or logs', () =>
 
 test('pawcraft 0.5.0 physics helpers re-exported (DAO #431)', async () => {
   const logic = await import('../logic.mjs');
-  assert.equal(logic.PAWCRAFT_VERSION, '0.20.0');
+  assert.equal(logic.PAWCRAFT_VERSION, '0.21.0');
   assert.equal(logic.REACH_CREATIVE, 4.5);
   assert.equal(logic.PLAYER_WIDTH, 0.6);
   assert.equal(logic.aabbIntersects(
@@ -864,4 +864,17 @@ test('fluid neighbour updates: generator settles, mining wakes the cycle', async
   }
   assert.equal(world.cells.get('-4,0,0')?.type, 'water');
   assert.ok(lavaDueAt !== null);
+});
+
+test('PawCraft 0.21.0 brewing stand vendored and re-exported', async () => {
+  const logic = await import('../logic.mjs');
+  assert.equal(logic.BREW_TICKS, 400);
+  assert.equal(logic.BREW_FUEL_PER_POWDER, 20);
+  const s = logic.createBrewingStand({ bottles: ['water', 'water'],
+    ingredient: { id: 'nether_wart', count: 1 },
+    fuel: { id: 'blaze_powder', count: 1 } });
+  assert.equal(logic.tickBrewingStand(s, 399).brewed, 0);
+  assert.equal(logic.tickBrewingStand(s, 1).brewed, 1);
+  assert.deepEqual(s.bottles, ['awkward', 'awkward', null]);
+  assert.equal(s.fuelCharges, 19);
 });
