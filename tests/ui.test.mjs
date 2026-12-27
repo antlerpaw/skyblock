@@ -78,4 +78,6 @@ test('skyblock fps HUD and short-landscape sidebar', () => {
   assert.match(html, /id="fps"/);
   assert.match(html, /fpsFrames \* 1000 \/ \(nowMs - fpsT\)/);
   assert.match(html, /@media\(max-width:900px\) and \(max-height:500px\)\{[\s\S]*?#sidebar\{max-width:172px/);
+  assert.match(html, /#sidebar\{max-width:172px;min-width:0;right:8px;top:46px/, 'short landscape sidebar hugs right edge, clear of generator label');
+  assert.match(html, /#sidebar \.obj\{display:none;[^}]*\}[\s\S]*?#sidebar \.obj\.now\{display:block\}/, 'short landscape sidebar shows current objective only');
 });

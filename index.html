@@ -134,11 +134,14 @@ body.touch #touch{display:block}
  #topbtns .mcbtn{padding:6px 7px;font-size:12px}
 }
 @media(max-width:900px) and (max-height:500px){
- /* short landscape: narrower, shorter objectives sidebar so world
-    labels (cobble generator) are not hidden under the PAWBLOCK panel */
- #sidebar{max-width:172px;min-width:0;padding:5px 7px}
+ /* short landscape: PAWBLOCK panel hugs the right edge and shows only
+    the current objective, so world labels (cobble generator, centred
+    around x370 on 740 wide) are not hidden under it and it stays
+    above the touch buttons; coins/bank already sit in #stats */
+ #sidebar{max-width:172px;min-width:0;right:8px;top:46px;padding:5px 7px}
  #sidebar h3{font-size:13px;margin-bottom:3px}
- #sidebar .obj{font-size:10px;line-height:1.35}
+ #sidebar .obj{display:none;font-size:10px;line-height:1.35}
+ #sidebar .obj.now{display:block}
 }
 </style>
 </head>
