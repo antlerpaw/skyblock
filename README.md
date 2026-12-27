@@ -23,6 +23,16 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: PawCraft 0.22.0 vendored byte-identical, splash
+  and lingering areas in the core (splashPotionEffect,
+  splashPotionTargets, createLingeringCloud, tickLingeringCloud,
+  advanceLingeringCloud): splash radius 4 with linear falloff,
+  direct hit full, 1 second floor; lingering cloud radius 3
+  over 600 ticks, 1/4 duration, 0.5 radius per use. Helpers
+  re-exported from logic.mjs and covered by tests. Honest gap:
+  no thrown potions are wired into the PawBlock map or UI yet,
+  full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.21.0 vendored byte-identical, brewing
   stand timing and fuel in the core (createBrewingStand,
   tickBrewingStand, advanceBrewingStand): 400 ticks per brew,

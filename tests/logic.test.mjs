@@ -166,7 +166,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.21.0');
+  assert.equal(PAWCRAFT_VERSION, '0.22.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -606,7 +606,7 @@ test('fortune: separate per skill, mining no longer boosts crops or logs', () =>
 
 test('pawcraft 0.5.0 physics helpers re-exported (DAO #431)', async () => {
   const logic = await import('../logic.mjs');
-  assert.equal(logic.PAWCRAFT_VERSION, '0.21.0');
+  assert.equal(logic.PAWCRAFT_VERSION, '0.22.0');
   assert.equal(logic.REACH_CREATIVE, 4.5);
   assert.equal(logic.PLAYER_WIDTH, 0.6);
   assert.equal(logic.aabbIntersects(
@@ -877,4 +877,19 @@ test('PawCraft 0.21.0 brewing stand vendored and re-exported', async () => {
   assert.equal(logic.tickBrewingStand(s, 1).brewed, 1);
   assert.deepEqual(s.bottles, ['awkward', 'awkward', null]);
   assert.equal(s.fuelCharges, 19);
+});
+
+test('PawCraft 0.22.0 splash and lingering vendored and re-exported', async () => {
+  const logic = await import('../logic.mjs');
+  assert.equal(logic.SPLASH_RADIUS, 4);
+  assert.equal(logic.LINGERING_RADIUS, 3);
+  assert.equal(logic.LINGERING_TICKS, 600);
+  const speed = { id: 'speed', seconds: 180 };
+  assert.equal(logic.splashPotionEffect(speed, 2).seconds, 90);
+  assert.equal(logic.splashPotionEffect(speed, 4), null);
+  const cloud = logic.createLingeringCloud(speed, { x: 0, y: 0, z: 0 });
+  const r = logic.tickLingeringCloud(cloud, 11,
+    [{ id: 'a', pos: { x: 1, y: 0, z: 0 } }]);
+  assert.equal(r.applications.length, 1);
+  assert.equal(r.applications[0].effect.seconds, 45);
 });
