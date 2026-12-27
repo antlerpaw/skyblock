@@ -23,6 +23,15 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: Block breaking animation, Minecraft style. Holding
+  attack now mines over time instead of instant-breaking: crack
+  overlay stages 0 to 9 spread over the block, dig particles fly,
+  dig sound ticks every swing, and the block bursts into particles
+  when it breaks. Mining time follows wiki hardness and tool speed
+  (log 3s by hand, cobble 10s by hand and 1.5s with a wooden
+  pickaxe, wheat and torches instant). Works for resource nodes
+  and placed blocks, mouse hold and touch hold. Tests 37/37.
+
 - 2026-12-26: PawCraft 0.6.0 villager NPC slice, byte-identical vendor. Guide Pawa (farmer), Merchant (butcher), Banker (librarian) and Market Broker (cartographer) NPCs now carry PawCraft villager professions and design: big nose, unibrow, robe, arms crossed, level badge. Coin prices stay Skyblock custom, emerald trading is core opt-in. Tests green, see PawCraft checklist for honest gaps. Full 1:1 is not claimed yet.
 
 - 2026-12-26: PawCraft 0.5.0 vendored byte-identical. Survival

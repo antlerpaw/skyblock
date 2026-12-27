@@ -15,6 +15,7 @@ import {
   swapSlots as pcSwapSlots, swapWithOffhand as pcSwapWithOffhand,
   swapHands as pcSwapHands, recipeLayout as pcRecipeLayout,
   createInventory, SLOT_COUNT, ARMOR_START, OFFHAND_SLOT,
+  miningSeconds as pcMiningSeconds,
 } from './pawcraft.js';
 export {
   PAWCRAFT_VERSION, HOTBAR_START, HOTBAR_SIZE, MAIN_START, MAIN_SIZE,
@@ -169,6 +170,48 @@ export function heldStats(state) {
   if (def && (def.tool || def.weapon)) return { power: def.power || 1, damage: def.damage, name: def.name, id: st.id };
   return { power: 1, damage: 3, name: 'Bare Paw', id: null };
 }
+// ---------- block breaking (Minecraft hardness model) ----------
+// Hardness values follow the public wiki model (minecraft.wiki/w/
+// Breaking): seconds = hardness * 1.5 / toolSpeed with a correct
+// tool, hardness * 5 by hand or with the wrong tool type. Crack
+// overlay stages 0 to 9 come from PawCraft breakStage/tickMining.
+export const BLOCK_HARDNESS = {
+  // resource nodes
+  wood: 2, cobble: 2, wheat: 0, coal: 3, iron: 3,
+  // placed blocks
+  dirt: 0.5, planks: 2, crafting_table: 2.5, torch: 0,
+  furnace: 3.5, chest: 2.5,
+};
+// Which tool type mines a block at full speed, null = any hand.
+export const BLOCK_TOOL = {
+  wood: 'axe', planks: 'axe', crafting_table: 'axe', chest: 'axe',
+  cobble: 'pickaxe', coal: 'pickaxe', iron: 'pickaxe', furnace: 'pickaxe',
+  dirt: 'shovel', wheat: null, torch: null,
+};
+// Java tool speeds: hand 1, wood 2, stone 4, iron 6, gold 12.
+// The Golden Paw pickaxe is our gold-tier tool.
+export const TOOL_SPEED = {
+  wooden_pickaxe: 2, stone_pickaxe: 4, iron_pickaxe: 6, paw_pickaxe: 12,
+  wooden_axe: 2, stone_axe: 4, iron_axe: 6,
+};
+export const toolTypeOf = (toolId) =>
+  !toolId ? null : toolId.endsWith('_pickaxe') ? 'pickaxe'
+  : toolId.endsWith('_axe') ? 'axe' : null;
+// Seconds to break block/node id holding toolId (null = bare paw).
+// 0 means instant break, like wheat and torches in Minecraft.
+export function breakSecondsFor(id, toolId = null) {
+  const hardness = BLOCK_HARDNESS[id];
+  if (!(hardness > 0)) return 0;
+  const wanted = BLOCK_TOOL[id];
+  const type = toolTypeOf(toolId);
+  // Speed bonus only from the preferred tool type, but the harsh
+  // no-harvest penalty only applies to pickaxe blocks mined without
+  // a pickaxe: a log still breaks in 3s by hand, cobble takes 10s.
+  const speed = type && type === wanted ? (TOOL_SPEED[toolId] || 1) : 1;
+  const canHarvest = wanted !== 'pickaxe' || type === 'pickaxe';
+  return pcMiningSeconds(hardness, speed, canHarvest);
+}
+
 export function armorDefense(state) {
   // Defense sums across all four worn pieces. A piece in the wrong
   // slot gives nothing (sanitize moves it back to storage on load).

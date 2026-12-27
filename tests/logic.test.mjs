@@ -684,3 +684,43 @@ test('per-chest storage #576 step 5: own 27 slots, legacy migrates, break spills
   assert.deepEqual(takeChestContents(back, 5, 0, 2), [{ id: 'coal', count: 2 }]);
   assert.equal(back.chests['5,0,2'], undefined);
 });
+
+test('block breaking: Minecraft hardness, tool speed, crack stages', async () => {
+  const { breakSecondsFor, BLOCK_HARDNESS } = await import('../logic.mjs');
+  // Wiki breaking times: log 3s by hand, 1.5s wooden axe.
+  assert.equal(breakSecondsFor('wood', null), 3);
+  assert.equal(breakSecondsFor('wood', 'wooden_axe'), 1.5);
+  assert.equal(breakSecondsFor('wood', 'iron_axe'), 0.5);
+  // Cobble: 10s by hand (no harvest), 1.5s wooden pickaxe.
+  assert.equal(breakSecondsFor('cobble', null), 10);
+  assert.equal(breakSecondsFor('cobble', 'wooden_pickaxe'), 1.5);
+  assert.equal(breakSecondsFor('cobble', 'stone_pickaxe'), 0.75);
+  // Iron ore with stone pickaxe, furnace with iron pickaxe.
+  assert.equal(breakSecondsFor('iron', 'stone_pickaxe'), 1.125);
+  assert.equal(breakSecondsFor('furnace', 'iron_pickaxe'), 0.875);
+  // Wrong tool type gets no speed bonus.
+  assert.equal(breakSecondsFor('cobble', 'iron_axe'), 10);
+  assert.equal(breakSecondsFor('wood', 'iron_pickaxe'), 3);
+  // Dirt by hand, wheat and torch instant like Minecraft.
+  assert.equal(breakSecondsFor('dirt', null), 0.75);
+  assert.equal(breakSecondsFor('wheat', null), 0);
+  assert.equal(breakSecondsFor('torch', null), 0);
+  assert.ok(BLOCK_HARDNESS.crafting_table === 2.5);
+  // PawCraft crack stages 0..9 and hold-to-mine progress.
+  const { breakStage, createMiningState, tickMining } = pawcraft;
+  assert.equal(breakStage(0), -1);
+  assert.equal(breakStage(0.01), 0);
+  assert.equal(breakStage(0.55), 5);
+  assert.equal(breakStage(0.99), 9);
+  const st = createMiningState();
+  let r = tickMining(st, 'cobble', 0.75, 1.5);
+  assert.equal(r.done, false); assert.equal(r.stage, 5);
+  r = tickMining(st, 'cobble', 0.75, 1.5);
+  assert.equal(r.done, true);
+  // Switching target resets progress, releasing resets too.
+  tickMining(st, 'cobble', 1, 1.5);
+  r = tickMining(st, 'wood', 0.1, 3);
+  assert.ok(r.progress < 0.1);
+  r = tickMining(st, null, 0.1, 3);
+  assert.equal(r.stage, -1);
+});
