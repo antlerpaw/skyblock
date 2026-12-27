@@ -17,7 +17,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#79a6ff;font-family:"C
 .mcbtn:disabled{opacity:.45;cursor:default}
 .mcbtn.green{background:#4c8a3f}.mcbtn.green:hover{background:#5da34d}
 .slot{background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737;position:relative;display:flex;align-items:center;justify-content:center}
-.slot .cnt{position:absolute;right:2px;bottom:0;color:#fff;font-weight:700;font-size:13px;text-shadow:2px 2px 0 #222}
+.slot .cnt{position:absolute;right:2px;bottom:0;color:#fff;font-weight:700;font-size:13px;text-shadow:2px 2px 0 #222;z-index:2}
+.slot .dur{position:absolute;left:3px;right:3px;bottom:2px;height:3px;background:#000;z-index:1}
+.slot .dur i{display:block;height:100%}
 .slot .ic{font-size:24px;line-height:1;filter:drop-shadow(2px 2px 0 #0006);display:flex;align-items:center;justify-content:center}
 .pixicon{width:34px;height:34px;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
 .pixicon.sm{width:22px;height:22px;vertical-align:-5px}
@@ -78,10 +80,10 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:12px;background:#222;
 .invbook .mcslot.cant{background:#9a5a5a;opacity:.8}
 .invbook .mcslot.locked{background:#6b6b6b;opacity:.55;filter:grayscale(1)}
 .invbook .mcslot.locked::after{content:"🔒";position:absolute;right:0;bottom:0;font-size:11px;line-height:1}
-#invTip{position:fixed;z-index:61;display:none;background:#100010e8;border:2px solid #5000ff;color:#fff;padding:5px 8px;font-size:13px;pointer-events:none}
-#invTip b{color:#ffff55}
+#invTip{position:fixed;z-index:61;display:none;background:#100010e8;border:2px solid #5000ff;color:#fff;padding:5px 8px;font-size:13px;line-height:1.45;pointer-events:none;max-width:min(260px,86vw);text-shadow:2px 2px 0 #222}
+#invTip b{color:#fff}#invTip .rare{color:#ffff55}#invTip .gray{color:#aaa}#invTip .id{color:#555;font-style:italic}
 .slot .ghost{opacity:.35;filter:grayscale(.6)}
-@media(max-height:500px){.mcslot{width:34px;height:34px}.mcslot .ic{font-size:20px}.invpreview{width:68px;height:102px;font-size:48px}}
+@media(max-height:500px){.mcslot{width:30px;height:30px}.mcslot .ic{font-size:18px}.mcslot .pixicon{width:24px;height:24px}.invpreview{width:60px;height:90px;font-size:42px}#panel{padding:8px}#panel h2{font-size:16px;margin:0 0 4px}.invlabel{margin:3px 0 1px}}
 .mcslot .ic{font-size:min(24px,4.6vh)}
 .mcgrid{display:grid;grid-template-columns:repeat(9,auto);gap:0;justify-content:start}
 .mccraft{display:grid;gap:0}
@@ -93,7 +95,9 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:12px;background:#222;
 .craftarrow{font-size:26px;font-weight:700}
 #cursorStack{position:fixed;z-index:60;pointer-events:none;width:44px;height:44px;display:none;align-items:center;justify-content:center}
 #cursorStack .ic{font-size:26px;filter:drop-shadow(2px 2px 0 #0006)}
-#cursorStack .cnt{position:absolute;right:1px;bottom:-3px;color:#fff;font-weight:700;text-shadow:2px 2px 0 #222}
+#cursorStack .cnt{position:absolute;right:1px;bottom:-3px;color:#fff;font-weight:700;text-shadow:2px 2px 0 #222;z-index:2}
+#cursorStack .dur{position:absolute;left:4px;right:4px;bottom:1px;height:3px;background:#000}
+#cursorStack .dur i{display:block;height:100%}
 .invlabel{font-size:12px;font-weight:700;margin:5px 0 2px}
 /* Menu */
 #menu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#3d6fb8cc,#79a6ff88 55%,#00000055);color:#fff;text-align:center;padding:18px;overflow:auto}
@@ -166,6 +170,7 @@ body.touch #touch{display:block}
 
 <div id="panelWrap" class="hidden"><div id="panel" class="mc"></div></div>
 <div id="cursorStack"></div>
+<div id="invTip"></div>
 
 <div id="menu">
   <h1>PAW<span class="paw">BLOCK</span></h1>
@@ -213,7 +218,7 @@ import {
   tickFurnace, SMELT_SECONDS, chestSlotsFor, takeChestContents,
   hasItemAnywhere, maxStack, createItemEntity, tickItemEntities,
   pickupItemEntities, ARMOR_START, OFFHAND_SLOT,
-  TOOL_ITEM_BY_TIER, syncCounts,
+  TOOL_ITEM_BY_TIER, syncCounts, wearHeld, wearArmor, durabilityLeft, returnStack,
   REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
   breakSecondsFor, createMiningState, tickMining,
 } from './logic.mjs';
@@ -596,55 +601,614 @@ toolInHand.rotation.x = 0.9;
 const zoneAt = (x, z) => Object.entries(ZONES).find(([, zn]) => Math.hypot(x - zn.x, z - zn.z) < zn.r + 4)?.[0] || player.zone;
 
 
-// Hand drawn pixel item icons, drawn in code on a 16x16 grid.
-// No emoji item art in the inventory: every icon is chunky pixels
-// with a dark outline, like a hand made sprite sheet.
+// Hand drawn 16x16 pixel icons for every block and item.
+// Each shape is a literal 16x16 pixel map drawn for PawBlock
+// (own art, no Mojang textures, no emoji item art). Materials
+// recolor the same hand drawn shape: wood, stone, iron, leaf,
+// gold paw. Used by inventory, hotbar, chest, furnace, cursor,
+// recipe book, shop, market, collections, minions and drops.
+const PIXEL_ART = {
+  log: [
+    '................',
+    '...KKKKKKKKKK...',
+    '..KCCCCCCCCCCK..',
+    '..KCBCCCCCCBCK..',
+    '..KCCKKKKKKCCK..',
+    '..KCKCCCCCCKCK..',
+    '..KCKCKKKKCKCK..',
+    '..KCKCKCCKCKCK..',
+    '..KCKCKCCKCKCK..',
+    '..KCKCKKKKCKCK..',
+    '..KCKCCCCCCKCK..',
+    '..KCCKKKKKKCCK..',
+    '..KCBCCCCCCBCK..',
+    '...KKKKKKKKKK...',
+    '................',
+    '................',
+  ],
+  planks: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAACAAAAAAAK.',
+    '.KAAAAAAAAABAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAABAAAAACAAK.',
+    '.KAAAAAAAABAAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KACAAAAABAAAAK.',
+    '.KAAAAACAAAAAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAABAAAACAAK.',
+    '.KAAAAAAABAAAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+  ],
+  dirt: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAABAAAACAAAK.',
+    '.KAAAAACAAAAABK.',
+    '.KABAAAAAAAAAAK.',
+    '.KAAAABAAACAABK.',
+    '.KACAAAAAAAAAAK.',
+    '.KAAAAABAAAACAK.',
+    '.KAAABAAAAAAABK.',
+    '.KAAAAACABAAAAK.',
+    '.KABAAAAAAAACAK.',
+    '.KAAAACAAABAAAK.',
+    '.KAAAAAAABAAAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+  ],
+  cobble: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KCCCKKAAAKKCCK.',
+    '.KCCCKKAAAKKCCK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAKKCCCKKAAK.',
+    '.KAAAKKCCCKKAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KCCCKKAAAKKCCK.',
+    '.KCCCKKAAAKKCCK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAKKCCCKKAAK.',
+    '.KAAAKKCCCKKAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+  ],
+  table: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KCCCCCCCCCCCCK.',
+    '.KCBBKCCCCKBBCK.',
+    '.KCCCCKCCKCCCCK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAKAAAAKAAAK.',
+    '.KAAAKAAAAKAAAK.',
+    '.KAAAKKAAKKAAAK.',
+    '.KAAAKAAAAKAAAK.',
+    '.KAAAKAAAAKAAAK.',
+    '.KAAAKAAAAKAAAK.',
+    '.KBBBKBBKBKBBBK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+  ],
+  furnace: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAKKAAAKKAAK.',
+    '.KAAAKKAAAKKAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAKKKKKKKAAK.',
+    '.KAAAK.....KAAK.',
+    '.KKKKK.X.X.KKKK.',
+    '.KAAAK.XXX.KAAK.',
+    '.KAAAKXXXXXKAAK.',
+    '.KAAAK.X.X.KAAK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KBBBKBBBBKBBBK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+  ],
+  chest: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KCCCCCCCCCCCCK.',
+    '.KCAAKCCCCKAACK.',
+    '.KCCCCCCCCCCCCK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KAAAAAAAAAAAAK.',
+    '.KAAAAAKKAAAAAK.',
+    '.KAAAAKXXKAAAAK.',
+    '.KAAAAKXXKAAAAK.',
+    '.KAAAAAKKAAAAAK.',
+    '.KAAABAAAAABAAK.',
+    '.KBBBBBBBBBBBBK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+  ],
+  torch: [
+    '................',
+    '.......KK.......',
+    '......KXXK......',
+    '......XWWX......',
+    '.....KXWWXK.....',
+    '.....KXXXXK.....',
+    '......KAAK......',
+    '......KAAK......',
+    '......KBAK......',
+    '......KAAK......',
+    '......KABK......',
+    '......KAAK......',
+    '......KBAK......',
+    '......KAAK......',
+    '.......KK.......',
+    '................',
+  ],
+  sign: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KCCCCCCCCCCCCK.',
+    '.KCBBBCCCCBBBCK.',
+    '.KCCCCCCCCCCCCK.',
+    '.KCBBCCCCCCBBCK.',
+    '.KCCCCCCCCCCCCK.',
+    '.KKKKKKKKKKKKKK.',
+    '.......KK.......',
+    '......KAAK......',
+    '......KABK......',
+    '......KAAK......',
+    '......KBAK......',
+    '......KAAK......',
+    '.......KK.......',
+    '................',
+  ],
+  wheat: [
+    '.......KK.......',
+    '......KXXK......',
+    '..KK..KXXK..KK..',
+    '.KXXK.KXXK.KXXK.',
+    '.KXXKKKXXKKKXXK.',
+    '..KKK.KAAK.KKK..',
+    '.KXXK.KAAK.KXXK.',
+    '.KXXKKKAAKKKXXK.',
+    '..KKK.KAAK.KKK..',
+    '.KXXK.KAAK.KXXK.',
+    '..KK..KAAK..KK..',
+    '......KAAK......',
+    '......KABK......',
+    '......KAAK......',
+    '.......KK.......',
+    '................',
+  ],
+  coal: [
+    '................',
+    '................',
+    '.....KKKKKK.....',
+    '...KKAAAAAAKK...',
+    '..KAAWWAAAAAAK..',
+    '..KAWWAAAAABAK..',
+    '.KAAAAAAAAABAAK.',
+    '.KAAABAAAAAAAAK.',
+    '.KAAAAAAAAABAAK.',
+    '..KABAAAAAAAAK..',
+    '..KAAABAAAAAK...',
+    '...KKAAAAAAKK...',
+    '.....KKKKKK.....',
+    '................',
+    '................',
+    '................',
+  ],
+  raw_iron: [
+    '................',
+    '................',
+    '.....KKKKKK.....',
+    '...KKAAAAAAKK...',
+    '..KAAXXAAAAAAK..',
+    '..KAXXXAABAAAK..',
+    '.KAAAAXXAAAAAAK.',
+    '.KAAABAAAAXXAAK.',
+    '.KAAAAAAAXXXAAK.',
+    '..KABAAAAXXAAK..',
+    '..KAAABAAAAAK...',
+    '...KKAAAAAAKK...',
+    '.....KKKKKK.....',
+    '................',
+    '................',
+    '................',
+  ],
+  ingot: [
+    '................',
+    '................',
+    '................',
+    '....KKKKKKKK....',
+    '..KKCCCCCCCCKK..',
+    '.KCCCCCCCCCCCCK.',
+    '.KCWCCCCCCCCCCK.',
+    'KKAAAAAAAAAAAAKK',
+    'KABBBBBBBBBBBBAK',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  bone: [
+    '................',
+    '..KKK......KKK..',
+    '.KWWWK....KWWWK.',
+    '.KWKWK....KWWWK.',
+    '..KKWWK..KWWKK..',
+    '....KWWKKWWK....',
+    '.....KWWWWK.....',
+    '......KWWK......',
+    '.....KWWWWK.....',
+    '....KWWKKWWK....',
+    '..KKWWK..KWWKK..',
+    '.KWWWK....KWKWK.',
+    '.KWWWK....KWWWK.',
+    '..KKK......KKK..',
+    '................',
+    '................',
+  ],
+  string: [
+    '................',
+    '....KKKKKKKK....',
+    '..KKWWWWWWWWKK..',
+    '.KWWKWWWWKWWK...',
+    '.KWK.KWWK.KWK...',
+    '.KWWKWWWWKWWK...',
+    '..KKWWKKWWKK....',
+    '...KWWWWWWK.....',
+    '..KKWWKKWWKK....',
+    '.KWWKWWWWKWWK...',
+    '.KWK.KWWK.KWK...',
+    '.KWWKWWWWKWWK...',
+    '..KKWWWWWWWWKK..',
+    '....KKKKKKKK....',
+    '................',
+    '................',
+  ],
+  bread: [
+    '................',
+    '................',
+    '....KKKKKKKK....',
+    '..KKAAAAAAAAKK..',
+    '.KAAXXAAAAXXAAK.',
+    '.KAXXXAAAAXXXAK.',
+    'KAAAAAAAAAAAAAAK',
+    'KABAAAAAAAAAABAK',
+    '.KBBBBBBBBBBBBK.',
+    '..KKKKKKKKKKKK..',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  egg: [
+    '................',
+    '......KKKK......',
+    '.....KWWWWK.....',
+    '....KWWWWWWK....',
+    '....KWCWWWWK....',
+    '...KWWWWWWWWK...',
+    '...KWWWWCWWWK...',
+    '...KWWWWWWWWK...',
+    '...KWCWWWWWWK...',
+    '...KWWWWWWCWK...',
+    '....KWWWWWWK....',
+    '....KWWWWWWK....',
+    '.....KKKKKK.....',
+    '................',
+    '................',
+    '................',
+  ],
+  snowball: [
+    '................',
+    '.....KKKKKK.....',
+    '...KKWWWWWWKK...',
+    '..KWWWWWWWWWWK..',
+    '..KWCWWWWWWCWK..',
+    '.KWWWWCCWWWWWWK.',
+    '.KWWWWWWWWWWWWK.',
+    '.KWCWWWWWWWWCWK.',
+    '.KWWWWWWCCWWWWK.',
+    '..KWWWWWWWWWWK..',
+    '..KWWCWWWWCWWK..',
+    '...KKWWWWWWKK...',
+    '.....KKKKKK.....',
+    '................',
+    '................',
+    '................',
+  ],
+  pearl: [
+    '................',
+    '.....KKKKKK.....',
+    '...KKAAAAAAKK...',
+    '..KAAWWAAAAAAK..',
+    '..KAWWAAXAAAAK..',
+    '.KAAAAAXXAAAAAK.',
+    '.KAAAXXXXXXAAAK.',
+    '.KAAAXXWWXXAAAK.',
+    '.KAAAAXXXXAAAAK.',
+    '..KAAAAXXAAAAK..',
+    '..KABAAAAAABAK..',
+    '...KKAAAAAAKK...',
+    '.....KKKKKK.....',
+    '................',
+    '................',
+    '................',
+  ],
+  bonemeal: [
+    '................',
+    '................',
+    '.......KK.......',
+    '......KWWK......',
+    '......KWWK......',
+    '.....KKWWKK.....',
+    '....KWWWWWWK....',
+    '...KWWWWWWWWK...',
+    '..KWWKWWWWKWWK..',
+    '..KWWWWWWWWWWK..',
+    '.KWWKWWKWWKWWWK.',
+    '.KWWWWWWWWWWWWK.',
+    '..KKKKKKKKKKKK..',
+    '................',
+    '................',
+    '................',
+  ],
+  stick: [
+    '................',
+    '............KK..',
+    '...........KAAK.',
+    '..........KAAK..',
+    '.........KABK...',
+    '........KAAK....',
+    '.......KABK.....',
+    '......KAAK......',
+    '.....KABK.......',
+    '....KAAK........',
+    '...KABK.........',
+    '..KAAK..........',
+    '.KABK...........',
+    '.KKK............',
+    '................',
+    '................',
+  ],
+  pickaxe: [
+    '................',
+    '..KKKKKKKKKKKK..',
+    '.KAAAAAAAAAAAAK.',
+    '.KAAK.KAAAAK.KAK',
+    '.KA...KAAK...KA.',
+    'KK.....KBBK....K',
+    '.......KHBK.....',
+    '......KHBK......',
+    '.....KHBK.......',
+    '....KHBK........',
+    '...KHBK.........',
+    '..KHBK..........',
+    '.KHBK...........',
+    '.KKK............',
+    '................',
+    '................',
+  ],
+  axe: [
+    '................',
+    '.....KKKKKKK....',
+    '....KAAAAAAAK...',
+    '...KAAK....KAAK.',
+    '...KAK......KCK.',
+    '...KAK......KCK.',
+    '....KK.....KAAK.',
+    '.....KBBK.KAAK..',
+    '......KHBKKK....',
+    '.....KHBK.......',
+    '....KHBK........',
+    '...KHBK.........',
+    '..KHBK..........',
+    '.KHBK...........',
+    '.KKK............',
+    '................',
+  ],
+  sword: [
+    '.............KK.',
+    '............KAAK',
+    '...........KACK.',
+    '..........KACK..',
+    '.........KACK...',
+    '........KACK....',
+    '.......KACK.....',
+    '......KACK......',
+    '.KK..KACK.......',
+    '..KKKXK.........',
+    '...KXXK.........',
+    '..KBBK..........',
+    '.KBBK...........',
+    '.KKK............',
+    '................',
+    '................',
+  ],
+  bow: [
+    '....KK..........',
+    '...KAAK.K.......',
+    '..KAAK...W......',
+    '..KAK.....W.....',
+    '.KAK.......W....',
+    '.KAK........W...',
+    '.KAK.........W..',
+    '.KBBK........W..',
+    '.KBBK........W..',
+    '.KAK.........W..',
+    '.KAK........W...',
+    '.KAK.......W....',
+    '..KAK.....W.....',
+    '..KAAK...W......',
+    '...KAAK.K.......',
+    '....KK..........',
+  ],
+  shield: [
+    '..KKKKKKKKKKKK..',
+    '.KAAAAAAAAAAAAK.',
+    '.KACAAKXXKAACAK.',
+    '.KAAAAKXXKAAAAK.',
+    '.KAAAAKXXKAAAAK.',
+    '.KBBBBKXXKBBBBK.',
+    '.KAAAAKXXKAAAAK.',
+    '..KAAAKXXKAAAK..',
+    '..KAAAKXXKAAAK..',
+    '...KAAKXXKAAK...',
+    '...KAAKXXKAAK...',
+    '....KAKXXKAK....',
+    '....KAKXXKAK....',
+    '.....KKXXKK.....',
+    '......KXXK......',
+    '.......KK.......',
+  ],
+  helm: [
+    '................',
+    '....KKKKKKKK....',
+    '..KKAAAAAAAAKK..',
+    '.KAAWWAAAAAAAAK.',
+    '.KAAWAAAAAAAAAK.',
+    '.KAAAAAAAAAAAAK.',
+    '.KABBBBBBBBBBAK.',
+    'KKKKKKKKKKKKKKKK',
+    'KBBBBBBKAAKBBBBK',
+    'KKKKKKKKAAKKKKKK',
+    '.......KAAK.....',
+    '.......KKKK.....',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  chestplate: [
+    '..KKK......KKK..',
+    '.KAAAK....KAAAK.',
+    '.KAAAKKKKKKAAAK.',
+    '.KAAAAAAAAAAAAK.',
+    '..KAAWWAAAAAAK..',
+    '..KAAAAAAAAAAK..',
+    '..KABAAAAAABAK..',
+    '..KAAAAAAAAAAK..',
+    '..KAAABBBAAAAK..',
+    '..KAAAAAAAAAAK..',
+    '..KBBBBBBBBBBK..',
+    '..KKKKKKKKKKKK..',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  leggings: [
+    '..KKKKKKKKKKKK..',
+    '..KAAAAAAAAAAK..',
+    '..KABBBBBBBBAK..',
+    '..KAAAKKKKAAAK..',
+    '..KAAAK..KAAAK..',
+    '..KAAAK..KAAAK..',
+    '..KABAK..KABAK..',
+    '..KAAAK..KAAAK..',
+    '..KAAAK..KAAAK..',
+    '..KABAK..KABAK..',
+    '..KAAAK..KAAAK..',
+    '..KBBBB..KBBBB..',
+    '..KKKKKK..KKKKK.',
+    '................',
+    '................',
+    '................',
+  ],
+  boots: [
+    '................',
+    '..KKKK....KKKK..',
+    '..KAAAK...KAAAK.',
+    '..KAAAK...KAAAK.',
+    '..KABAK...KABAK.',
+    '..KAAAK...KAAAK.',
+    '..KAAAK...KAAAK.',
+    '..KAAAK...KAAAK.',
+    '..KAAAK...KAAAK.',
+    '.KAAAAAK.KAAAAAK',
+    '.KBBBBBK.KBBBBBK',
+    '.KKKKKKK.KKKKKKK',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+};
+// item id -> [shape, palette]. K is always the dark outline.
+const PIXEL_ICONS = {
+  wood: ['log', { A: '#6b4f2e', B: '#4e3a22', C: '#c9a86a' }],
+  planks: ['planks', { A: '#b08d4f', B: '#8a6b3a', C: '#d9b878' }],
+  dirt: ['dirt', { A: '#8a5f3c', B: '#5f3d22', C: '#a67c52' }],
+  cobble: ['cobble', { A: '#7d7d7d', B: '#555555', C: '#a8a8a8' }],
+  crafting_table: ['table', { A: '#a88447', B: '#5f4527', C: '#d9b878' }],
+  furnace: ['furnace', { A: '#7d7d7d', B: '#444444', C: '#9a9a9a', X: '#ff9f1c' }],
+  chest: ['chest', { A: '#a88447', B: '#5f4527', C: '#c9a86a', X: '#e8e8e8' }],
+  torch: ['torch', { A: '#6b4f2e', B: '#4e3a22', X: '#ffb020', W: '#fff3b0' }],
+  sign: ['sign', { A: '#6b4f2e', B: '#4e3a22', C: '#b08d4f' }],
+  wheat: ['wheat', { A: '#8a6b3a', B: '#6b4f2e', X: '#e8cc52' }],
+  coal: ['coal', { A: '#2b2b2b', B: '#111111', W: '#777777' }],
+  iron: ['raw_iron', { A: '#9a8a7a', B: '#6b5a4a', X: '#d8a583' }],
+  iron_ingot: ['ingot', { A: '#c9c9c9', B: '#8a8a8a', C: '#f2f2f2', W: '#ffffff' }],
+  bone: ['bone', { W: '#f2ead8' }],
+  string: ['string', { W: '#eeeeee' }],
+  bread: ['bread', { A: '#d9a441', B: '#b57a2e', X: '#f2d492' }],
+  egg: ['egg', { W: '#fff8ea', C: '#e8d8b8' }],
+  snowball: ['snowball', { W: '#ffffff', C: '#cfe8ff' }],
+  ender_pearl: ['pearl', { A: '#2e8a7a', B: '#1c5a4f', X: '#7af2d2', W: '#eafff8' }],
+  bone_meal: ['bonemeal', { W: '#f2ead8' }],
+  stick: ['stick', { A: '#b08d4f', B: '#8a6b3a' }],
+  bow: ['bow', { A: '#6b4f2e', B: '#4e3a22', W: '#eeeeee' }],
+  shield: ['shield', { A: '#a88447', B: '#8a6b3a', C: '#c9a86a', X: '#d9d9d9' }],
+  wooden_pickaxe: ['pickaxe', { A: '#b08d4f', C: '#d9b878', H: '#6b4f2e', B: '#4e3a22' }],
+  stone_pickaxe: ['pickaxe', { A: '#9a9a9a', C: '#c9c9c9', H: '#6b4f2e', B: '#4e3a22' }],
+  iron_pickaxe: ['pickaxe', { A: '#e8e8e8', C: '#ffffff', H: '#6b4f2e', B: '#4e3a22' }],
+  paw_pickaxe: ['pickaxe', { A: '#ffd93b', C: '#fff3b0', H: '#6b4f2e', B: '#4e3a22' }],
+  wooden_axe: ['axe', { A: '#b08d4f', C: '#d9b878', H: '#6b4f2e', B: '#4e3a22' }],
+  wooden_sword: ['sword', { A: '#b08d4f', C: '#d9b878', B: '#6b4f2e', X: '#5f4527' }],
+  stone_axe: ['axe', { A: '#9a9a9a', C: '#c9c9c9', H: '#6b4f2e', B: '#4e3a22' }],
+  stone_sword: ['sword', { A: '#9a9a9a', C: '#c9c9c9', B: '#6b4f2e', X: '#5f4527' }],
+  iron_axe: ['axe', { A: '#e8e8e8', C: '#ffffff', H: '#6b4f2e', B: '#4e3a22' }],
+  iron_sword: ['sword', { A: '#e8e8e8', C: '#ffffff', B: '#6b4f2e', X: '#5f4527' }],
+  leaf_cap: ['helm', { A: '#58c93f', B: '#2f7a26', W: '#b8f29a' }],
+  leaf_wrap: ['chestplate', { A: '#58c93f', B: '#2f7a26', W: '#b8f29a' }],
+  leaf_leggings: ['leggings', { A: '#58c93f', B: '#2f7a26', W: '#b8f29a' }],
+  leaf_boots: ['boots', { A: '#58c93f', B: '#2f7a26', W: '#b8f29a' }],
+  stone_helm: ['helm', { A: '#9a9a9a', B: '#666666', W: '#d9d9d9' }],
+  stone_plates: ['chestplate', { A: '#9a9a9a', B: '#666666', W: '#d9d9d9' }],
+  stone_greaves: ['leggings', { A: '#9a9a9a', B: '#666666', W: '#d9d9d9' }],
+  stone_boots: ['boots', { A: '#9a9a9a', B: '#666666', W: '#d9d9d9' }],
+  iron_helm: ['helm', { A: '#e8e8e8', B: '#9a9a9a', W: '#ffffff' }],
+  iron_plates: ['chestplate', { A: '#e8e8e8', B: '#9a9a9a', W: '#ffffff' }],
+  iron_greaves: ['leggings', { A: '#e8e8e8', B: '#9a9a9a', W: '#ffffff' }],
+  iron_boots: ['boots', { A: '#e8e8e8', B: '#9a9a9a', W: '#ffffff' }],
+};
 const PIXEL_ICON_CACHE = {};
 function drawPixelIcon(g, id, S = 16) {
-  const u = S / 16, R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * u, y * u, w * u, h * u); };
-  const D = '#241a12';
-  const mat = id.startsWith('wooden') || id === 'stick' ? ['#b08d4f', '#8a6b3a']
-    : id.startsWith('stone') || id === 'cobble' ? ['#9a9a9a', '#666']
-    : id.startsWith('iron') ? ['#e8e8e8', '#9a9a9a']
-    : id.startsWith('leaf') ? ['#58c93f', '#2f7a26']
-    : id.startsWith('paw') ? ['#ffd93b', '#d9a441'] : ['#b08d4f', '#8a6b3a'];
-  const cube = (top, side, dark) => { R(2,3,12,2,D); R(3,4,10,2,top); R(2,6,12,8,D); R(3,7,10,6,side);
-    R(3,9,10,1,dark); R(7,7,1,6,dark); R(3,7,2,2,top); };
-  if (id === 'wood') { cube('#c9a86a','#6b4f2e','#4e3a22'); R(5,4,2,2,'#8a6b3a'); R(9,4,2,2,'#8a6b3a'); }
-  else if (id === 'planks') { cube('#d9b878','#b08d4f','#8a6b3a'); R(3,10,10,1,'#8a6b3a'); }
-  else if (id === 'dirt') cube('#7a5233','#8a5f3c','#5f3d22');
-  else if (id === 'cobble') { cube('#a8a8a8','#7d7d7d','#555'); R(4,8,3,2,'#999'); R(9,10,3,2,'#666'); }
-  else if (id === 'crafting_table') { cube('#d9b878','#a88447','#5f4527'); R(5,8,6,4,'#8a6b3a'); R(7,8,2,4,D); }
-  else if (id === 'furnace') { cube('#8a8a8a','#666','#333'); R(5,8,6,4,'#1c1c1c'); R(6,10,4,2,'#ff9f1c'); }
-  else if (id === 'chest') { cube('#c9a86a','#a88447','#5f4527'); R(7,8,2,3,'#d9d9d9'); }
-  else if (id === 'torch') { R(7,6,2,8,D); R(7,7,2,6,'#6b4f2e'); R(6,2,4,4,D); R(7,3,2,2,'#ffd93b'); R(7,4,1,1,'#fff3b0'); }
-  else if (id === 'stick') { for (let i=0;i<9;i++) R(4+i,11-i,2,2,i%2?'#8a6b3a':'#b08d4f'); }
-  else if (id.includes('pickaxe')) { for (let i=0;i<9;i++) R(4+i,11-i,2,2,'#6b4f2e');
-    R(2,2,11,2,D); R(3,3,9,1,mat[0]); R(2,4,2,3,mat[1]); R(12,4,2,3,mat[1]); if(id.startsWith('paw')){R(6,5,4,3,'#ff8fb3');} }
-  else if (id.includes('axe')) { for (let i=0;i<9;i++) R(4+i,11-i,2,2,'#6b4f2e');
-    R(8,1,6,7,D); R(9,2,4,5,mat[0]); R(12,3,1,3,'#fff'); }
-  else if (id.includes('sword')) { for (let i=0;i<9;i++) R(5+i,10-i,2,2,mat[0]);
-    R(12,1,2,2,'#fff'); R(3,10,4,2,'#5f4527'); R(2,12,3,3,'#6b4f2e'); }
-  else if (id === 'bow') { R(4,1,2,13,D); R(5,2,1,11,'#6b4f2e'); R(6,2,5,1,'#eee'); R(10,3,1,9,'#eee'); R(6,12,5,1,'#eee'); R(7,7,5,1,'#d9b878'); }
-  else if (id === 'shield') { R(3,2,10,11,D); R(4,3,8,9,'#a88447'); R(7,3,2,9,'#6b4f2e'); R(4,6,8,2,'#8a6b3a'); }
-  else if (id.includes('cap') || id.includes('helm')) { R(3,5,10,5,D); R(4,4,8,5,mat[0]); R(2,9,12,2,mat[1]); }
-  else if (id.includes('wrap') || id.includes('plates')) { R(3,3,10,10,D); R(4,4,8,8,mat[0]); R(7,4,2,8,mat[1]); R(2,4,2,4,mat[0]); R(12,4,2,4,mat[0]); }
-  else if (id.includes('leggings') || id.includes('greaves')) { R(4,2,8,4,D); R(4,3,8,3,mat[0]); R(4,6,3,8,mat[0]); R(9,6,3,8,mat[0]); R(4,12,3,2,mat[1]); R(9,12,3,2,mat[1]); }
-  else if (id.includes('boots')) { R(3,4,4,8,mat[0]); R(9,4,4,8,mat[0]); R(2,11,6,3,D); R(8,11,6,3,D); R(3,11,4,2,mat[1]); R(9,11,4,2,mat[1]); }
-  else if (id === 'wheat') { R(7,4,2,10,'#8a6b3a'); for(let i=0;i<4;i++){R(4,3+i*2,3,2,'#d9b93a');R(9,3+i*2,3,2,'#e8cc52');} R(7,1,2,3,'#e8cc52'); }
-  else if (id === 'coal') { R(4,5,8,7,D); R(5,4,6,7,'#2b2b2b'); R(6,6,2,2,'#555'); }
-  else if (id === 'iron') { R(4,6,8,6,D); R(5,5,6,6,'#d8a583'); R(6,7,2,2,'#b57a52'); }
-  else if (id === 'iron_ingot') { R(2,8,12,4,D); R(4,6,8,3,'#e8e8e8'); R(3,9,10,2,'#c9c9c9'); }
-  else if (id === 'bone') { R(5,5,6,6,'#f2ead8'); R(3,3,4,4,'#f2ead8'); R(9,9,4,4,'#f2ead8'); R(4,4,2,2,D); }
-  else if (id === 'string') { R(4,4,8,8,D); R(5,5,6,6,'#eee'); R(6,6,4,4,'#bbb'); R(7,7,2,2,'#fff'); }
-  else if (id === 'bread') { R(2,6,12,6,D); R(3,5,10,6,'#d9a441'); R(5,6,2,2,'#f2d492'); R(9,6,2,2,'#f2d492'); }
-  else if (id === 'egg') { R(5,3,6,10,D); R(6,4,4,8,'#fff8ea'); }
-  else if (id === 'snowball') { R(4,4,8,8,D); R(5,5,6,6,'#fff'); R(6,6,2,2,'#cfe8ff'); }
-  else if (id === 'ender_pearl') { R(4,4,8,8,D); R(5,5,6,6,'#2e8a7a'); R(6,6,2,2,'#aef2e2'); }
-  else if (id === 'sign') { R(2,3,12,6,D); R(3,4,10,4,'#b08d4f'); R(7,9,2,5,'#6b4f2e'); }
-  else if (id === 'bone_meal') { R(5,6,6,7,D); R(6,5,4,7,'#f2ead8'); R(7,3,2,3,'#fff'); }
-  else { cube(mat[0], mat[1], D); }
+  const [shape, pal] = PIXEL_ICONS[id] || PIXEL_ICONS.planks;
+  const rows = PIXEL_ART[shape], u = S / 16;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const ch = rows[y][x];
+    if (ch === '.') continue;
+    g.fillStyle = ch === 'K' ? '#241a12' : (pal[ch] || '#ff00ff');
+    g.fillRect(x * u, y * u, u, u);
+  }
 }
+
 function pixelIcon(id, cls = '') {
   if (!PIXEL_ICON_CACHE[id]) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 16;
@@ -671,18 +1235,36 @@ function refreshHud() {
     `<div class="obj" style="color:#ffe45e;margin-top:5px">🪙 Purse ${fmt(state.coins)} · Bank ${fmt(state.bank)}</div>`;
   renderHotbar();
 }
+// Minecraft durability bar: black track under the icon, fill runs
+// green to red as the item wears. Only shown once the item is damaged,
+// exactly like the game. Own pixel icons, no borrowed assets.
+function durBarHTML(stack) {
+  const left = durabilityLeft(stack);
+  if (left === null || !stack.damage) return '';
+  const ratio = left / ITEMS[stack.id].maxDurability;
+  return `<span class="dur"><i style="width:${Math.max(4, Math.round(ratio * 100))}%;` +
+    `background:hsl(${Math.round(ratio * 120)} 90% 45%)"></i></span>`;
+}
 function slotHTML(stack, { selected = false, attrs = '', title = '', ghostId = null } = {}) {
   const def = stack && ITEMS[stack.id];
   const cnt = stack && stack.count > 1 ? `<span class="cnt">${stack.count}</span>` : '';
-  const inner = stack ? `<span class="ic">${pixelIcon(stack.id)}</span>${cnt}`
+  const inner = stack ? `<span class="ic">${pixelIcon(stack.id)}</span>${cnt}${durBarHTML(stack)}`
     : ghostId && ITEMS[ghostId] ? `<span class="ic ghost">${pixelIcon(ghostId)}</span>`
     : title ? `<span class="ic" style="opacity:.45">${title}</span>` : '';
-  return `<div class="slot${selected ? ' sel' : ''}" ${attrs} aria-label="${def ? def.name : 'Empty slot'}">${inner}</div>`;
+  const left = durabilityLeft(stack);
+  const label = def ? def.name + (stack.count > 1 ? ` x${stack.count}` : '') +
+    (left !== null ? `, durability ${left} of ${def.maxDurability}` : '') : 'Empty slot';
+  return `<div class="slot${selected ? ' sel' : ''}" ${attrs} aria-label="${label}">${inner}</div>`;
 }
 $('hotbar').addEventListener('pointerdown', (e) => {
   const el = e.target.closest?.('[data-slot]');
   if (el) selectSlot(+el.dataset.slot);
 });
+$('hotbar').addEventListener('pointerover', (e) => {
+  const el = e.target.closest?.('[data-slot]');
+  showTip(el ? state.slots[+el.dataset.slot] : null, e.clientX, e.clientY);
+});
+$('hotbar').addEventListener('pointerleave', () => showTip(null));
 function selectSlot(i) {
   state.selected = Math.max(0, Math.min(8, i));
   renderHotbar();
@@ -752,7 +1334,7 @@ function iconSprite(id) {
   sp.scale.set(0.55, 0.55, 1); sp.position.y = 0.42;
   return sp;
 }
-function spawnDrop(itemId, count, x, y, z, { thrown = false, vx = 0, vy = 2.2, vz = 0, collection = false, xp = false } = {}) {
+function spawnDrop(itemId, count, x, y, z, { thrown = false, vx = 0, vy = 2.2, vz = 0, collection = false, xp = false, damage = 0 } = {}) {
   let left = count;
   while (left > 0) {
     const n = Math.min(maxStack(itemId), left); left -= n;
@@ -764,6 +1346,7 @@ function spawnDrop(itemId, count, x, y, z, { thrown = false, vx = 0, vy = 2.2, v
       },
     });
     e.meta = { collection, xp };
+    if (damage > 0) e.damage = damage; // worn gear drops worn
     const g = new THREE.Group();
     const cube = box(ITEM_MAT[itemId] ? MAT[ITEM_MAT[itemId]] : MAT.wheat, 0, 0, 0, .34, .34, .34, g);
     cube.rotation.y = rnd() * Math.PI;
@@ -780,7 +1363,7 @@ function dropStackAtPlayer(stack, thrown = true) {
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   spawnDrop(stack.id, stack.count,
     player.pos.x + fx * 0.7, player.pos.y + 1.2, player.pos.z + fz * 0.7,
-    { thrown, vx: fx * 4.2, vy: 2.6, vz: fz * 4.2 });
+    { thrown, vx: fx * 4.2, vy: 2.6, vz: fz * 4.2, damage: stack.damage || 0 });
 }
 function tickDrops(dt, t) {
   if (!itemEntities.length) return;
@@ -793,9 +1376,20 @@ function tickDrops(dt, t) {
       return g === -Infinity ? -30 : g + 0.25;
     },
   });
-  if (started && !panelTab)
+  if (started && !panelTab) {
+    for (let i = itemEntities.length - 1; i >= 0; i--) {
+      const e = itemEntities[i];
+      if (!e.damage || e.pickupDelay > 0) continue;
+      if (Math.abs(e.pos.x - player.pos.x) > 1 || Math.abs(e.pos.z - player.pos.z) > 1 ||
+          Math.abs(e.pos.y - player.pos.y) > 1.5) continue;
+      if (!returnStack(state, { id: e.id, count: 1, damage: e.damage })) {
+        itemEntities.splice(i, 1);
+        e.mesh?.parent?.remove(e.mesh);
+      }
+    }
     pickupItemEntities(itemEntities,
       { x: player.pos.x, y: player.pos.y, z: player.pos.z }, state, ITEMS);
+  }
   syncCounts(state);
   const pickups = before
     .map(({ e, count }) => ({ id: e.id, count: count - e.count, meta: e.meta }))
@@ -947,6 +1541,12 @@ function nodeCrackBox(n) {
   if (n.kind === 'wheat') return [n.x, 0.55, n.z, 0.6, 1.1, 0.6];
   return [n.x, 0.5, n.z, 1, 1, 1];
 }
+function wearHeldTool(amount) {
+  const r = wearHeld(state, amount);
+  if (r.broken) { toast(`💔 Your ${ITEMS[r.id].name} broke!`, 'gold'); sfx.hurt(); }
+  if (r.left !== null) { save(); refreshHud(); }
+  return r;
+}
 function breakNode(n) {
   const tool = heldStats(state);
   const nodeSkill = ITEMS[n.kind].skill;
@@ -969,7 +1569,7 @@ function breakPlaced(b) {
   spawnDrop(b.id, 1, b.x + .5, b.y + .7, b.z + .5);
   if (b.id === 'chest')
     for (const st of takeChestContents(state, b.x, b.y, b.z))
-      spawnDrop(st.id, st.count, b.x + .5, b.y + .9, b.z + .5);
+      spawnDrop(st.id, st.count, b.x + .5, b.y + .9, b.z + .5, { damage: st.damage || 0 });
   spawnParticles(b.id, b.x + .5, b.y + .5, b.z + .5, 34, 0.9, 3);
   sfx.breakBlock(); save(); refreshHud();
 }
@@ -1037,6 +1637,7 @@ function tickMiningLoop(dt) {
     const done = target;
     resetMining();
     if (done.kind === 'node') breakNode(done.node); else breakPlaced(done.block);
+    wearHeldTool(1); // breaking a hard block wears the held tool, Minecraft rules
     attackCd = 0.05;
   } else {
     showCrack(target.cx, target.cy, target.cz, target.sx, target.sy, target.sz, r.stage);
@@ -1073,6 +1674,9 @@ function hitAction() {
     if (m.respawnAt) return;
     const dmg = tool.damage + skillStats(state.skills).damageBonus;
     m.hp -= dmg; sfx.hurt();
+    // Swords wear 1 per hit, tools used as weapons wear 2, like Minecraft.
+    const heldDef = tool.id && ITEMS[tool.id];
+    if (heldDef?.weapon) wearHeldTool(1); else if (heldDef?.tool) wearHeldTool(2);
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     m.kx += dir.x * 5; m.kz += dir.z * 5;
     spawnParticles('coal', m.group.position.x, 1, m.group.position.z, 5, 0.5, 1.6);
@@ -1147,7 +1751,8 @@ function openChest(block) {
       container: { slots },
       inventory: { slots: state.slots },
       iconFor: (id) => pixelIcon(id),
-      nameFor: (st) => ITEMS[st.id]?.name || st.id,
+      nameFor: (id, st) => (ITEMS[id]?.name || id) +
+        (st?.damage ? ` (durability ${durabilityLeft(st)} / ${ITEMS[id].maxDurability})` : ''),
       title: 'Chest',
       defs: ITEMS,
       onChange: () => { syncCounts(state); save(); refreshHud(); },
@@ -1194,7 +1799,7 @@ function dropSelected(wholeStack) {
   const st = state.slots[state.selected];
   if (!st) return;
   const n = wholeStack ? st.count : 1;
-  dropStackAtPlayer({ id: st.id, count: n }, true);
+  dropStackAtPlayer({ id: st.id, count: n, damage: st.damage || 0 }, true);
   st.count -= n;
   if (st.count <= 0) state.slots[state.selected] = null;
   syncCounts(state);
@@ -1219,15 +1824,15 @@ function openPanel(tab, opts = {}) {
 function closePanel() {
   if (panelTab === 'inventory' || panelTab === 'furnace') returnCursorAndGrid();
   panelTab = null; $('panelWrap').classList.add('hidden');
-  renderCursor(); updateLockHint(); refreshHud();
+  showTip(null); renderCursor(); updateLockHint(); refreshHud();
 }
 // Closing returns the cursor stack and crafting grid to the inventory.
 // Whatever does not fit drops at your feet, like Minecraft.
 function returnCursorAndGrid() {
   const leftover = returnGridItems(state, craftGrid);
   if (cursorStack) {
-    const left = addItem(state, cursorStack.id, cursorStack.count);
-    if (left > 0) leftover.push({ id: cursorStack.id, count: left });
+    const left = returnStack(state, cursorStack); // worn gear keeps its wear
+    if (left) leftover.push(left);
     cursorStack = null;
   }
   for (const st of leftover) dropStackAtPlayer(st, false);
@@ -1247,7 +1852,8 @@ function renderCursor() {
   if (!cursorStack) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
   el.innerHTML = `<span class="ic">${pixelIcon(cursorStack.id)}</span>` +
-    (cursorStack.count > 1 ? `<span class="cnt">${cursorStack.count}</span>` : '');
+    (cursorStack.count > 1 ? `<span class="cnt">${cursorStack.count}</span>` : '') +
+    durBarHTML(cursorStack);
 }
 addEventListener('pointermove', (e) => {
   const el = $('cursorStack');
@@ -1336,10 +1942,10 @@ function renderPanel() {
     const stats = skillStats(state.skills);
     body = `<h2>⭐ Skills and Collections</h2>
       <p class="small">Max HP ${stats.maxHp} · damage bonus +${stats.damageBonus} · speed +${Math.round(stats.speedBonus * 100)}%<br>
-      Fortune (bonus drop chance, per skill): ⛏️ mining ${Math.round(stats.fortunes.mining * 100)}% · 🌾 farming ${Math.round(stats.fortunes.farming * 100)}% · 🪓 foraging ${Math.round(stats.fortunes.foraging * 100)}% · ⚔️ combat ${Math.round(stats.fortunes.combat * 100)}%</p>
+      Fortune (bonus drop chance, per skill): mining ${Math.round(stats.fortunes.mining * 100)}% · farming ${Math.round(stats.fortunes.farming * 100)}% · foraging ${Math.round(stats.fortunes.foraging * 100)}% · combat ${Math.round(stats.fortunes.combat * 100)}%</p>
       <div class="grid">${SKILLS.map((s) => {
         const l = levelForXp(state.skills[s]);
-        return `<div class="card"><h4>${{ mining: '⛏️', farming: '🌾', foraging: '🪓', combat: '⚔️' }[s]} ${s[0].toUpperCase() + s.slice(1)} <b>Lv ${l.level}</b></h4>
+        return `<div class="card"><h4>${pixelIcon({ mining: 'stone_pickaxe', farming: 'wheat', foraging: 'wooden_axe', combat: 'iron_sword' }[s], 'sm')} ${s[0].toUpperCase() + s.slice(1)} <b>Lv ${l.level}</b></h4>
           <div class="bar xp"><i style="transform:scaleX(${l.need ? l.into / l.need : 1})"></i></div>
           <p>${l.need ? `${l.into} / ${l.need} XP to level ${l.level + 1}` : 'MAX LEVEL'}</p></div>`;
       }).join('')}</div>
@@ -1379,10 +1985,10 @@ function renderPanel() {
         <button class="mcbtn" data-act="sell-npc" data-id="${id}" data-n="all" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell all</button></td></tr>`).join('')}
       </table>
       <h3>Gear progression</h3><div class="grid">
-      ${TOOL_TIERS.slice(1).map((t, i) => `<div class="card"><h4>⛏️ ${t.name}</h4>
+      ${TOOL_TIERS.slice(1).map((t, i) => `<div class="card"><h4>${pixelIcon(TOOL_ITEM_BY_TIER[t.id], 'sm')} ${t.name}</h4>
         <p>Break power ${t.power} · damage ${t.damage}. Goes into your inventory as a real item: hold it in the hotbar to use it.</p>
         ${i + 1 <= ti ? '<p><b>Owned</b></p>' : `<button class="mcbtn" data-act="buy-tool" data-id="${t.id}" ${i + 1 === ti + 1 && canAfford(state, t.cost) ? '' : 'disabled'}>Buy: ${costText(t.cost)}</button>`}</div>`).join('')}
-      ${ARMOR_TIERS.slice(1).map((t, i) => `<div class="card"><h4>🛡️ ${t.name}</h4>
+      ${ARMOR_TIERS.slice(1).map((t, i) => `<div class="card"><h4>${t.pieces.map((id) => pixelIcon(id, 'sm')).join('')} ${t.name}</h4>
         <p>Full 4 piece set: ${t.pieces.map((id) => ITEMS[id].name).join(', ')}.
         Defense ${t.defense} total, summed across all worn pieces (less mob damage).
         Missing pieces equip into their armor slots.</p>
@@ -1434,7 +2040,7 @@ function renderPanel() {
       tap hotbar to select · Inventory button opens the Minecraft inventory, Split tap acts as right click</p>
       <p class="small">Inventory works like Minecraft: 9 hotbar + 27 main slots, 4 armor slots and an offhand.
       Most items stack to 64, tools and armor do not stack. Drops are items in the world: walk over them to pick
-      them up. Death keeps your whole inventory and armor, skyblock style: only 10% of your purse coins are lost.</p>
+      them up. Tools, weapons and armor wear down and break at zero durability, the bar under the icon runs green to red and the tooltip shows the exact numbers. Death keeps your whole inventory and armor, skyblock style: only 10% of your purse coins are lost.</p>
       <p class="small">Zones: Private Island (tree, rock, minions, building), Hub (Merchant, Banker, Market Broker, portals),
       Farm (wheat), Forest (trees, spiders), Mine (cobble, coal, iron, zombies). Iron needs a Stone Pickaxe in hand, coal needs a Wooden Pickaxe.
       Death and falling into the void cost 10% of purse coins. Banked coins are safe.</p>
@@ -1447,7 +2053,7 @@ function renderPanel() {
     <div class="row" style="justify-content:space-between">
       ${showTabs ? `<div id="tabs">${TABS.map(([id, label]) => `<button class="mcbtn ${id === panelTab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('')}</div>` : '<span></span>'}
       <button class="mcbtn" data-act="close">✖ Close</button>
-    </div>${body}<div id="invTip"></div>`;
+    </div>${body}`;
 }
 
 $('panel').addEventListener('click', (e) => {
@@ -1544,18 +2150,44 @@ $('panel').addEventListener('input', (e) => {
     b.style.display = b.getAttribute('aria-label').toLowerCase().includes(q) ? '' : 'none';
   });
 });
+// Minecraft style tooltip: name, stats, durability and the item id in
+// gray italics, on the dark purple panel. Used by the inventory, the
+// furnace and the hotbar; on touch it flashes on tap before pickup.
+function tooltipHTML(st) {
+  const def = ITEMS[st.id], left = durabilityLeft(st);
+  let h = `<b class="${st.id.startsWith('paw_') ? 'rare' : ''}">${def.name}</b>` +
+    (st.count > 1 ? ` <span class="gray">x${st.count}</span>` : '');
+  if (def.tool || def.weapon)
+    h += `<br><span class="gray">Attack damage</span> ${def.damage}` +
+      (def.tool ? `<br><span class="gray">Break power</span> ${def.power}` : '');
+  if (def.armor)
+    h += `<br><span class="gray">Defense</span> +${def.defense}` +
+      `<br><span class="gray">Slot</span> ${ARMOR_SLOT_NAMES[def.armorSlot]}`;
+  if (left !== null) h += `<br><span class="gray">Durability:</span> ${left} / ${def.maxDurability}`;
+  return h + `<br><span class="id">pawblock:${st.id}</span>`;
+}
+function showTip(st, x, y) {
+  const tip = $('invTip');
+  if (!tip || !st) { if (tip) tip.style.display = 'none'; return; }
+  tip.innerHTML = tooltipHTML(st);
+  tip.style.display = 'block';
+  // Clamp inside the viewport, flip above the finger near the bottom:
+  // a phone in landscape is only ~360px tall, the tip must never clip.
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, x + 14)) + 'px';
+  tip.style.top = (y + 18 + h > innerHeight - 4 ? Math.max(4, y - h - 10) : y + 18) + 'px';
+}
+$('panel').addEventListener('pointermove', (e) => {
+  const tip = $('invTip');
+  if (!tip || tip.style.display === 'none' || !hoverInv) return;
+  const st = stackAt(hoverInv.zone, hoverInv.i);
+  if (st) showTip(st, e.clientX, e.clientY);
+});
 $('panel').addEventListener('pointerover', (e) => {
   const el = e.target.closest?.('[data-inv]');
   hoverInv = el ? { zone: el.dataset.inv, i: +el.dataset.i } : null;
-  const tip = $('invTip');
-  if (!tip) return;
   const st = hoverInv ? stackAt(hoverInv.zone, hoverInv.i) : null;
-  if (!st) { tip.style.display = 'none'; return; }
-  tip.innerHTML = `<b>${ITEMS[st.id].name}</b>${st.count > 1 ? ' x' + st.count : ''}` +
-    (ITEMS[st.id].armor ? `<br>Defense +${ITEMS[st.id].defense} · ${ARMOR_SLOT_NAMES[ITEMS[st.id].armorSlot]}` : '');
-  tip.style.display = 'block';
-  tip.style.left = Math.min(innerWidth - 220, e.clientX + 14) + 'px';
-  tip.style.top = (e.clientY + 16) + 'px';
+  showTip(st, e.clientX, e.clientY);
   if (dragState && el) {
     const key = hoverInv.zone + ':' + hoverInv.i;
     if (!dragState.refs.some((r) => r.key === key)) {
@@ -1600,8 +2232,7 @@ function handleSlotClick(zone, i, button, e) {
     const fake = { slots: [state.furnace[key]] };
     if (e.shiftKey && button === 'left') {
       const st = state.furnace[key];
-      if (st) { const left = addItem(state, st.id, st.count);
-        state.furnace[key] = left ? { id: st.id, count: left } : null; }
+      if (st) state.furnace[key] = returnStack(state, st);
     } else {
       cursorStack = clickSlot(fake, 0, button, cursorStack);
       state.furnace[key] = fake.slots[0];
@@ -1615,7 +2246,7 @@ function handleSlotClick(zone, i, button, e) {
         state.slots[slotIdx] = st;
         state.slots[i] = worn && ITEMS[worn.id].armor &&
           ITEMS[worn.id].armorSlot === ITEMS[st.id].armorSlot ? worn : null;
-        if (worn && state.slots[i] !== worn) addItem(state, worn.id, worn.count);
+        if (worn && state.slots[i] !== worn) returnStack(state, worn);
         syncCounts(state);
       } else if (st && st.id === 'shield' && !state.slots[OFFHAND_SLOT]) {
         state.slots[OFFHAND_SLOT] = st; state.slots[i] = null; syncCounts(state);
@@ -1626,7 +2257,7 @@ function handleSlotClick(zone, i, button, e) {
       } else shiftClick(state, i);
     } else if (zone === 'craft') {
       const g = compactGrid();
-      if (g[i]) { const left = addItem(state, g[i].id, g[i].count); g[i] = left ? { id: g[i].id, count: left } : null; writeGrid(g); }
+      if (g[i]) { g[i] = returnStack(state, g[i]); writeGrid(g); }
     } else if (zone === 'armor') {
       shiftClick(state, ARMOR_START + i);
     } else if (zone === 'offhand') {
@@ -1744,7 +2375,7 @@ addEventListener('keydown', (e) => {
       const st = state.slots[idx];
       if (st) {
         const n = e.ctrlKey || e.metaKey ? st.count : 1;
-        dropStackAtPlayer({ id: st.id, count: n }, true);
+        dropStackAtPlayer({ id: st.id, count: n, damage: st.damage || 0 }, true);
         st.count -= n;
         if (st.count <= 0) state.slots[idx] = null;
         syncCounts(state); save(); renderPanel(); refreshHud();
@@ -1937,6 +2568,7 @@ function frame(nowMs) {
         (state.slots[OFFHAND_SLOT]?.id === 'shield' ? 4 : 0); // shield in offhand
       const dmg = Math.max(1, m.dmg - defense);
       hp -= dmg; sfx.hurt(); toast(`🩸 ${m.kind} hits you for ${dmg}!`);
+      for (const id of wearArmor(state, 1)) toast(`💔 Your ${ITEMS[id].name} broke!`, 'gold');
       if (hp <= 0) die(`A ${m.kind} got you.`);
       refreshHud();
     }
@@ -2004,6 +2636,41 @@ if (params.has('shot')) { // screenshot hook: jump straight in, optional zone an
   if (params.has('give')) { addItem(state, 'wood', 12); addItem(state, 'planks', 20);
     addItem(state, 'stick', 6); addItem(state, 'cobble', 24); addItem(state, 'iron', 5);
     addItem(state, 'coal', 4); refreshHud(); }
+  if (params.has('invdemo')) { // inventory proof shot: worn gear, stacks, tooltip
+    state.slots[0] = { id: 'iron_pickaxe', count: 1, damage: 190 };
+    state.slots[1] = { id: 'cobble', count: 64 };
+    state.slots[2] = { id: 'wooden_sword', count: 1, damage: 41 };
+    state.slots[3] = { id: 'bread', count: 17 };
+    state.slots[4] = { id: 'ender_pearl', count: 16 };
+    state.slots[9] = { id: 'planks', count: 48 };
+    state.slots[10] = { id: 'iron', count: 23 };
+    state.slots[11] = { id: 'paw_pickaxe', count: 1, damage: 9 };
+    state.slots[36] = { id: 'iron_helm', count: 1, damage: 60 };
+    state.slots[37] = { id: 'iron_plates', count: 1, damage: 200 };
+    state.slots[40] = { id: 'shield', count: 1, damage: 120 };
+    syncCounts(state); refreshHud();
+    openPanel('inventory');
+    const el = document.querySelector('[data-inv="inv"][data-i="0"]');
+    if (el) { const r = el.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent('pointerover',
+        { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }
+  }
+  if (params.has('iconsdemo')) { // pixel icon proof: every slot filled
+    Object.keys(ITEMS).slice(0, 36).forEach((id, i) => {
+      state.slots[i] = { id, count: ITEMS[id].maxStack === 1 ? 1 : 16 }; });
+    state.slots[36] = { id: 'leaf_cap', count: 1 };
+    state.slots[37] = { id: 'stone_plates', count: 1 };
+    state.slots[38] = { id: 'iron_greaves', count: 1 };
+    state.slots[39] = { id: 'leaf_boots', count: 1 };
+    state.slots[40] = { id: 'shield', count: 1 };
+    state.coins = 2500; syncCounts(state); refreshHud();
+    if (params.get('panel') === 'chest') {
+      const cs = chestSlotsFor(state, 0, 0, 0);
+      Object.keys(ITEMS).slice(0, 27).forEach((id, i) => {
+        cs[i] = { id, count: ITEMS[id].maxStack === 1 ? 1 : 8 }; });
+      openChest({ x: 0, y: 0, z: 0 });
+    } else openPanel(params.get('panel') || 'inventory');
+  }
   if (params.has('book')) bookOpen = true;
   if (params.get('panel')) openPanel(params.get('panel'));
   if (params.get('craft')) { craftSize = 3; openPanel('inventory', { keepCraft: true }); }

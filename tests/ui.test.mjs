@@ -20,3 +20,48 @@ test('skyblock hotbar cannot overlap top buttons, held block is a cube', () => {
 test('skyblock guide prompt matches touch USE button', () => {
   assert.match(html, /replace\('Right click:', 'USE:'\)/);
 });
+import { ITEMS } from '../logic.mjs';
+const logic = readFileSync(new URL('../logic.mjs', import.meta.url), 'utf8');
+test('every block and item has a hand drawn 16x16 pixel map', () => {
+  const art = html.slice(html.indexOf('const PIXEL_ART'), html.indexOf('const PIXEL_ICONS'));
+  const shapes = [...art.matchAll(/^  (\w+): \[$/gm)].map((m) => m[1]);
+  const rows = [...art.matchAll(/^    '([.A-Za-z]{16})',$/gm)].map((m) => m[1]);
+  assert.ok(shapes.length >= 30, `shapes: ${shapes.length}`);
+  assert.equal(rows.length, shapes.length * 16, 'every shape is exactly 16 rows of 16 pixels');
+  const icons = html.slice(html.indexOf('const PIXEL_ICONS'), html.indexOf('const PIXEL_ICON_CACHE'));
+  for (const id of Object.keys(ITEMS))
+    assert.match(icons, new RegExp(`^  ${id}: \\['(\\w+)',`, 'm'), `missing pixel icon for ${id}`);
+  for (const m of icons.matchAll(/: \['(\w+)',/g))
+    assert.ok(shapes.includes(m[1]), `unknown shape ${m[1]}`);
+  assert.doesNotMatch(logic, /icon: '/, 'no dead emoji icon fields left in item defs');
+});
+test('pixel icons reach inventory, hotbar, chest and shop', () => {
+  assert.match(html, /pixelIcon\(stack\.id\)/, 'inventory and hotbar slots');
+  assert.match(html, /iconFor: \(id\) => pixelIcon\(id\)/, 'chest screen');
+  assert.match(html, /pixelIcon\(TOOL_ITEM_BY_TIER\[t\.id\], 'sm'\)/, 'shop tool cards');
+  assert.match(html, /t\.pieces\.map\(\(id\) => pixelIcon\(id, 'sm'\)\)/, 'shop armor set cards');
+  assert.match(html, /drawPixelIcon\(g, id, 64\)/, 'world drops');
+});
+
+test('skyblock inventory slots: durability bar, tooltip, stack counts', () => {
+  // Durability bar under the icon, green to red, only when damaged.
+  assert.match(html, /function durBarHTML/);
+  assert.match(html, /\.slot \.dur\{[^}]*background:#000/);
+  assert.match(html, /hsl\(\$\{Math\.round\(ratio \* 120\)\}/);
+  assert.match(html, /durBarHTML\(stack\)/);
+  assert.match(html, /durBarHTML\(cursorStack\)/);
+  // Stack count bottom right, hidden for single items like Minecraft.
+  assert.match(html, /stack\.count > 1 \? `<span class="cnt">\$\{stack\.count\}<\/span>`/);
+  // Tooltip: name, stats, durability numbers, gray item id, clamped.
+  assert.match(html, /function tooltipHTML/);
+  assert.match(html, /Durability:<\/span> \$\{left\} \/ \$\{def\.maxDurability\}/);
+  assert.match(html, /pawblock:\$\{st\.id\}/);
+  assert.match(html, /innerWidth - w - 4/);
+  assert.match(html, /y \+ 18 \+ h > innerHeight - 4/);
+  // Wear triggers wired: mining, mob hits, armor, break toast.
+  assert.match(html, /wearHeldTool\(1\); \/\/ breaking a hard block/);
+  assert.match(html, /wearArmor\(state, 1\)/);
+  assert.match(html, /Your \$\{ITEMS\[r\.id\]\.name\} broke/);
+  // Chest tooltip adapter gets (id, stack), not a stack object.
+  assert.match(html, /nameFor: \(id, st\) =>/);
+});

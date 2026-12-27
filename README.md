@@ -23,6 +23,16 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: Hand drawn 16x16 pixel icons for every block and
+  item (all 45), own PawBlock art with no Mojang textures and no
+  emoji item art. Each shape is a literal 16x16 pixel map in code,
+  materials recolor it (wood, stone, iron, leaf, golden paw), and
+  the icons show in the inventory, hotbar, chest, furnace, cursor,
+  recipe book, Merchant shop gear cards, market, collections,
+  minions and world drops. Dead emoji icon fields removed from the
+  item definitions, tests pin full 45 item coverage. Same swarm
+  slice: Minecraft Java durability pools, wear, breaking, green to
+  red slot bar and stat tooltip. Tests 45/45.
 - 2026-12-27: Inventory pixel icons and control fixes. Item icons
   in the inventory, hotbar, chest, cursor and drops are now hand
   drawn 16x16 pixel sprites drawn in code, no realistic emoji item
@@ -30,7 +40,7 @@ generated in code. No AI generated graphics anywhere.
   no longer eaten by the lock request, middle-drag looks around),
   the top buttons no longer overlap hotbar slots 8 and 9, the
   touch guide prompt says USE like the button, and a held log or
-  plank renders as a brown cube, not a thin pink slab. Tests 41/41.
+  plank renders as a brown cube, not a thin pink slab. Tests 41/41 at that step.
 
 - 2026-12-27: Block breaking animation, Minecraft style. Holding
   attack now mines over time instead of instant-breaking: crack
@@ -151,6 +161,14 @@ generated in code. No AI generated graphics anywhere.
   are really empty and the count only shows above 1.
 - Most items stack to 64. Ender pearls, eggs, snowballs and signs stack
   to 16. Tools and armor stack to 1.
+- Tools, weapons, armor, bow and shield wear down with Minecraft Java
+  durability pools (wood 59, stone 131, iron 250, Golden Paw 32, bow
+  384, shield 336). Breaking hard blocks, hitting mobs and taking hits
+  in armor all wear gear; at zero it breaks. The slot shows the classic
+  green to red durability bar under the icon once damaged, the stack
+  count sits bottom right, and the purple tooltip shows attack damage,
+  break power, defense, exact durability and the item id. Wear survives
+  saves, chests, the cursor and dropping the item in the world.
 - Left click picks up and puts down whole stacks and swaps different
   items. Right click picks up half the stack (odd stacks leave the
   smaller half behind) or places a single item. Shift-click moves a

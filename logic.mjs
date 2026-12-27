@@ -15,7 +15,7 @@ import {
   swapSlots as pcSwapSlots, swapWithOffhand as pcSwapWithOffhand,
   swapHands as pcSwapHands, recipeLayout as pcRecipeLayout,
   createInventory, SLOT_COUNT, ARMOR_START, OFFHAND_SLOT,
-  miningSeconds as pcMiningSeconds,
+  miningSeconds as pcMiningSeconds, damageDurability as pcDamageDurability,
 } from './pawcraft.js';
 export {
   PAWCRAFT_VERSION, HOTBAR_START, HOTBAR_SIZE, MAIN_START, MAIN_SIZE,
@@ -41,56 +41,78 @@ export {
 
 // ---------- items ----------
 export const ITEMS = {
-  wood:   { name: 'Oak Log',      icon: '🪵', npc: 2,  market: 3,  skill: 'foraging', xp: 6 },
-  cobble: { name: 'Cobblestone',  icon: '🪨', npc: 1,  market: 2,  skill: 'mining',   xp: 4 },
-  wheat:  { name: 'Wheat',        icon: '🌾', npc: 2,  market: 4,  skill: 'farming',  xp: 5 },
-  coal:   { name: 'Coal',         icon: '⚫', npc: 6,  market: 9,  skill: 'mining',   xp: 10 },
-  iron:   { name: 'Raw Iron',     icon: '⛓️', npc: 14, market: 21, skill: 'mining',   xp: 18 },
-  bone:   { name: 'Bone',         icon: '🦴', npc: 5,  market: 8,  skill: 'combat',   xp: 0 },
-  string: { name: 'String',       icon: '🧵', npc: 4,  market: 7,  skill: 'combat',   xp: 0 },
-  dirt:   { name: 'Dirt Block',   icon: '🟫', npc: 1,  market: 2,  skill: null,       xp: 0 },
-  planks: { name: 'Paw Planks',   icon: '🟨', npc: 1,  market: 3,  skill: null,       xp: 0 },
-  stick:  { name: 'Stick',        icon: '🥢', npc: 1, market: 2, skill: null,       xp: 0 },
-  crafting_table: { name: 'Crafting Table', icon: '🧰', npc: 4, market: 8, skill: null, xp: 0, block: true },
-  torch:  { name: 'Torch',        icon: '🔦', npc: 2, market: 4, skill: null,       xp: 0, block: true },
-  wooden_pickaxe: { name: 'Wooden Pickaxe', icon: '⛏️', npc: 8,   market: 14,  skill: null, xp: 0, tool: true, maxStack: 1, power: 2, damage: 5 },
-  stone_pickaxe:  { name: 'Stone Pickaxe',  icon: '⛏️', npc: 30,  market: 50,  skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 8 },
-  iron_pickaxe:   { name: 'Iron Pickaxe',   icon: '⛏️', npc: 120, market: 200, skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 13 },
-  paw_pickaxe:    { name: 'Golden Paw Pickaxe', icon: '🐾', npc: 400, market: 650, skill: null, xp: 0, tool: true, maxStack: 1, power: 8, damage: 20 },
+  wood:   { name: 'Oak Log',      npc: 2,  market: 3,  skill: 'foraging', xp: 6 },
+  cobble: { name: 'Cobblestone',  npc: 1,  market: 2,  skill: 'mining',   xp: 4 },
+  wheat:  { name: 'Wheat',        npc: 2,  market: 4,  skill: 'farming',  xp: 5 },
+  coal:   { name: 'Coal',         npc: 6,  market: 9,  skill: 'mining',   xp: 10 },
+  iron:   { name: 'Raw Iron',     npc: 14, market: 21, skill: 'mining',   xp: 18 },
+  bone:   { name: 'Bone',         npc: 5,  market: 8,  skill: 'combat',   xp: 0 },
+  string: { name: 'String',       npc: 4,  market: 7,  skill: 'combat',   xp: 0 },
+  dirt:   { name: 'Dirt Block',   npc: 1,  market: 2,  skill: null,       xp: 0 },
+  planks: { name: 'Paw Planks',   npc: 1,  market: 3,  skill: null,       xp: 0 },
+  stick:  { name: 'Stick',        npc: 1, market: 2, skill: null,       xp: 0 },
+  crafting_table: { name: 'Crafting Table', npc: 4, market: 8, skill: null, xp: 0, block: true },
+  torch:  { name: 'Torch',        npc: 2, market: 4, skill: null,       xp: 0, block: true },
+  wooden_pickaxe: { name: 'Wooden Pickaxe', npc: 8,   market: 14,  skill: null, xp: 0, tool: true, maxStack: 1, power: 2, damage: 5 },
+  stone_pickaxe:  { name: 'Stone Pickaxe',  npc: 30,  market: 50,  skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 8 },
+  iron_pickaxe:   { name: 'Iron Pickaxe',   npc: 120, market: 200, skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 13 },
+  paw_pickaxe:    { name: 'Golden Paw Pickaxe', npc: 400, market: 650, skill: null, xp: 0, tool: true, maxStack: 1, power: 8, damage: 20 },
   // Full 4 piece armor sets. armorSlot: 0 helmet, 1 chestplate,
   // 2 leggings, 3 boots. Defense sums across every worn piece.
   // The old chestpieces keep their ids and defense so saves carry over.
-  leaf_cap:      { name: 'Leaf Cap',      icon: '🪖', npc: 8,   market: 14,  skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 1 },
-  leaf_wrap:     { name: 'Leaf Wrap',     icon: '🍃', npc: 20,  market: 35,  skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 2 },
-  leaf_leggings: { name: 'Leaf Leggings', icon: '👖', npc: 14,  market: 24,  skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 1 },
-  leaf_boots:    { name: 'Leaf Boots',    icon: '🥾', npc: 8,   market: 14,  skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 1 },
-  stone_helm:    { name: 'Stone Helm',    icon: '🪖', npc: 45,  market: 75,  skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 2 },
-  stone_plates:  { name: 'Stone Plates',  icon: '🛡️', npc: 90,  market: 150, skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 5 },
-  stone_greaves: { name: 'Stone Greaves', icon: '👖', npc: 65,  market: 110, skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 3 },
-  stone_boots:   { name: 'Stone Boots',   icon: '🥾', npc: 40,  market: 70,  skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 2 },
-  iron_helm:     { name: 'Iron Helm',     icon: '🪖', npc: 140, market: 230, skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 4 },
-  iron_plates:   { name: 'Iron Plates',   icon: '🛡️', npc: 280, market: 460, skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 9 },
-  iron_greaves:  { name: 'Iron Greaves',  icon: '👖', npc: 200, market: 330, skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 6 },
-  iron_boots:    { name: 'Iron Boots',    icon: '🥾', npc: 120, market: 200, skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 4 },
-  ender_pearl: { name: 'Ender Pearl', icon: '🔮', npc: 50, market: 80, skill: null, xp: 0, maxStack: 16 },
-  egg:         { name: 'Egg',         icon: '🥚', npc: 2,  market: 4,  skill: null, xp: 0, maxStack: 16 },
-  snowball:    { name: 'Snowball',    icon: '❄️', npc: 1,  market: 2,  skill: null, xp: 0, maxStack: 16 },
-  sign:        { name: 'Sign',        icon: '🪧', npc: 3,  market: 6,  skill: null, xp: 0, maxStack: 16 },
-  iron_ingot:  { name: 'Iron Ingot',  icon: '🧲', npc: 30, market: 45, skill: null, xp: 0 },
-  furnace:     { name: 'Furnace',     icon: '🔥', npc: 12, market: 20, skill: null, xp: 0, block: true },
-  chest:       { name: 'Chest',       icon: '📦', npc: 10, market: 16, skill: null, xp: 0, block: true },
-  bread:       { name: 'Bread',       icon: '🍞', npc: 8,  market: 12, skill: null, xp: 0 },
-  bone_meal:   { name: 'Bone Meal',   icon: '🤍', npc: 2,  market: 3,  skill: null, xp: 0 },
-  bow:         { name: 'Bow',         icon: '🏹', npc: 60, market: 90, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 9 },
-  shield:      { name: 'Shield',      icon: '🛡️', npc: 70, market: 110, skill: null, xp: 0, maxStack: 1 },
-  wooden_sword:{ name: 'Wooden Sword',icon: '🗡️', npc: 10, market: 16, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 8 },
-  stone_sword: { name: 'Stone Sword', icon: '🗡️', npc: 40, market: 65, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 12 },
-  iron_sword:  { name: 'Iron Sword',  icon: '🗡️', npc: 150,market: 240,skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 17 },
-  wooden_axe:  { name: 'Wooden Axe',  icon: '🪓', npc: 10, market: 16, skill: null, xp: 0, tool: true, maxStack: 1, power: 2, damage: 7 },
-  stone_axe:   { name: 'Stone Axe',   icon: '🪓', npc: 40, market: 65, skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 11 },
-  iron_axe:    { name: 'Iron Axe',    icon: '🪓', npc: 150,market: 240,skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 15 },
+  leaf_cap:      { name: 'Leaf Cap',      npc: 8,   market: 14,  skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 1 },
+  leaf_wrap:     { name: 'Leaf Wrap',     npc: 20,  market: 35,  skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 2 },
+  leaf_leggings: { name: 'Leaf Leggings', npc: 14,  market: 24,  skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 1 },
+  leaf_boots:    { name: 'Leaf Boots',    npc: 8,   market: 14,  skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 1 },
+  stone_helm:    { name: 'Stone Helm',    npc: 45,  market: 75,  skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 2 },
+  stone_plates:  { name: 'Stone Plates',  npc: 90,  market: 150, skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 5 },
+  stone_greaves: { name: 'Stone Greaves', npc: 65,  market: 110, skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 3 },
+  stone_boots:   { name: 'Stone Boots',   npc: 40,  market: 70,  skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 2 },
+  iron_helm:     { name: 'Iron Helm',     npc: 140, market: 230, skill: null, xp: 0, armor: true, armorSlot: 0, maxStack: 1, defense: 4 },
+  iron_plates:   { name: 'Iron Plates',   npc: 280, market: 460, skill: null, xp: 0, armor: true, armorSlot: 1, maxStack: 1, defense: 9 },
+  iron_greaves:  { name: 'Iron Greaves',  npc: 200, market: 330, skill: null, xp: 0, armor: true, armorSlot: 2, maxStack: 1, defense: 6 },
+  iron_boots:    { name: 'Iron Boots',    npc: 120, market: 200, skill: null, xp: 0, armor: true, armorSlot: 3, maxStack: 1, defense: 4 },
+  ender_pearl: { name: 'Ender Pearl', npc: 50, market: 80, skill: null, xp: 0, maxStack: 16 },
+  egg:         { name: 'Egg',         npc: 2,  market: 4,  skill: null, xp: 0, maxStack: 16 },
+  snowball:    { name: 'Snowball',    npc: 1,  market: 2,  skill: null, xp: 0, maxStack: 16 },
+  sign:        { name: 'Sign',        npc: 3,  market: 6,  skill: null, xp: 0, maxStack: 16 },
+  iron_ingot:  { name: 'Iron Ingot',  npc: 30, market: 45, skill: null, xp: 0 },
+  furnace:     { name: 'Furnace',     npc: 12, market: 20, skill: null, xp: 0, block: true },
+  chest:       { name: 'Chest',       npc: 10, market: 16, skill: null, xp: 0, block: true },
+  bread:       { name: 'Bread',       npc: 8,  market: 12, skill: null, xp: 0 },
+  bone_meal:   { name: 'Bone Meal',   npc: 2,  market: 3,  skill: null, xp: 0 },
+  bow:         { name: 'Bow',         npc: 60, market: 90, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 9 },
+  shield:      { name: 'Shield',      npc: 70, market: 110, skill: null, xp: 0, maxStack: 1 },
+  wooden_sword:{ name: 'Wooden Sword',npc: 10, market: 16, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 8 },
+  stone_sword: { name: 'Stone Sword', npc: 40, market: 65, skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 12 },
+  iron_sword:  { name: 'Iron Sword',  npc: 150,market: 240,skill: null, xp: 0, weapon: true, maxStack: 1, power: 1, damage: 17 },
+  wooden_axe:  { name: 'Wooden Axe',  npc: 10, market: 16, skill: null, xp: 0, tool: true, maxStack: 1, power: 2, damage: 7 },
+  stone_axe:   { name: 'Stone Axe',   npc: 40, market: 65, skill: null, xp: 0, tool: true, maxStack: 1, power: 3, damage: 11 },
+  iron_axe:    { name: 'Iron Axe',    npc: 150,market: 240,skill: null, xp: 0, tool: true, maxStack: 1, power: 5, damage: 15 },
 };
 for (const id of ['wood', 'cobble', 'dirt', 'planks']) ITEMS[id].block = true;
+// Minecraft Java durability pools: wood 59, stone 131, iron 250, gold 32
+// (the Golden Paw pickaxe is our gold tier), bow 384, shield 336. Armor:
+// leaf = leather (55/80/75/65), stone = chainmail and iron share
+// 165/240/225/195. A stack carries its wear as stack.damage; the bar and
+// the tooltip read maxDurability from here, never from the stack.
+export const DURABILITY = {
+  wooden_pickaxe: 59, wooden_axe: 59, wooden_sword: 59,
+  stone_pickaxe: 131, stone_axe: 131, stone_sword: 131,
+  iron_pickaxe: 250, iron_axe: 250, iron_sword: 250,
+  paw_pickaxe: 32, bow: 384, shield: 336,
+  leaf_cap: 55, leaf_wrap: 80, leaf_leggings: 75, leaf_boots: 65,
+  stone_helm: 165, stone_plates: 240, stone_greaves: 225, stone_boots: 195,
+  iron_helm: 165, iron_plates: 240, iron_greaves: 225, iron_boots: 195,
+};
+for (const [id, max] of Object.entries(DURABILITY)) ITEMS[id].maxDurability = max;
+export const maxDurabilityOf = (id) => ITEMS[id]?.maxDurability || 0;
+// Remaining durability of a stack, or null for items that never wear.
+export function durabilityLeft(stack) {
+  const max = stack && maxDurabilityOf(stack.id);
+  if (!max) return null;
+  return Math.max(0, max - Math.floor(stack.damage || 0));
+}
 // Tradable resources shown by the Merchant and the Market. Gear and the
 // stack-to-16 items live in ITEMS but are not market rows.
 export const RESOURCE_IDS = ['wood', 'cobble', 'wheat', 'coal', 'iron', 'iron_ingot', 'bone',
@@ -128,7 +150,53 @@ export function validStack(raw) {
   if (!raw || typeof raw !== 'object' || !ITEMS[raw.id]) return null;
   const n = Math.floor(raw.count);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return { id: raw.id, count: Math.min(n, maxStack(raw.id)) };
+  const stack = { id: raw.id, count: Math.min(n, maxStack(raw.id)) };
+  // Worn gear keeps its wear through saves, chests and the cursor. A
+  // stack worn to zero is broken and gone, like Minecraft.
+  const max = maxDurabilityOf(raw.id);
+  if (max && stack.count === 1) {
+    const dmg = Math.floor(raw.damage);
+    if (Number.isFinite(dmg) && dmg >= max) return null;
+    if (Number.isFinite(dmg) && dmg > 0) stack.damage = dmg;
+  }
+  return stack;
+}
+// Return a whole stack (cursor, crafting grid) to storage without losing
+// its wear: damaged gear goes into an empty slot as the same object,
+// everything else merges through addItem. Returns the leftover stack
+// that did not fit, or null when it all fit.
+export function returnStack(state, stack) {
+  if (!stack) return null;
+  if (stack.damage > 0 && maxDurabilityOf(stack.id)) {
+    const free = state.slots.slice(0, ARMOR_START).findIndex((st) => !st);
+    if (free >= 0) { state.slots[free] = { ...stack, count: 1 }; syncCounts(state); return null; }
+    return { ...stack, count: 1 };
+  }
+  const left = addItem(state, stack.id, stack.count);
+  return left > 0 ? { id: stack.id, count: left } : null;
+}
+// Wear the item in a slot by amount. At zero durability the stack breaks
+// and the slot clears. Items without a durability pool are untouched.
+// Returns { broken, left, id } (left is null for items that never wear).
+export function wearSlot(state, index, amount = 1) {
+  const stack = state.slots[index];
+  if (!stack || !maxDurabilityOf(stack.id))
+    return { broken: false, left: null, id: stack?.id || null };
+  const r = pcDamageDurability(stack, amount, { maxDurability: maxDurabilityOf(stack.id) });
+  delete stack.maxDurability; // pool lives in ITEMS, not on the stack
+  if (r.broken) state.slots[index] = null;
+  syncCounts(state);
+  return { broken: r.broken, left: r.left, id: stack.id };
+}
+export const wearHeld = (state, amount = 1) => wearSlot(state, state.selected || 0, amount);
+// One mob hit wears every worn armor piece by 1, Minecraft style.
+export function wearArmor(state, amount = 1) {
+  const broken = [];
+  for (let i = 0; i < 4; i++) {
+    const r = wearSlot(state, ARMOR_START + i, amount);
+    if (r.broken) broken.push(r.id);
+  }
+  return broken;
 }
 export const countItem = (state, id) => {
   let total = 0;
@@ -472,8 +540,8 @@ export function returnGridItems(state, grid) {
   const leftover = [];
   for (let i = 0; i < grid.length; i++) {
     if (!grid[i]) continue;
-    const left = addItem(state, grid[i].id, grid[i].count);
-    if (left > 0) leftover.push({ id: grid[i].id, count: left });
+    const left = returnStack(state, grid[i]);
+    if (left) leftover.push(left);
     grid[i] = null;
   }
   return leftover;
@@ -575,9 +643,9 @@ export function payCost(state, cost) {
 // One minion per resource kind at MVP. They produce into their own storage,
 // online and offline, capped by storage. Upgrading raises speed and cap.
 export const MINION_DEFS = {
-  cobble: { name: 'Cobble Minion', item: 'cobble', baseSeconds: 20, icon: '⛏️' },
-  wood:   { name: 'Wood Minion',   item: 'wood',   baseSeconds: 26, icon: '🪓' },
-  wheat:  { name: 'Wheat Minion',  item: 'wheat',  baseSeconds: 16, icon: '🌾' },
+  cobble: { name: 'Cobble Minion', item: 'cobble', baseSeconds: 20 },
+  wood:   { name: 'Wood Minion',   item: 'wood',   baseSeconds: 26 },
+  wheat:  { name: 'Wheat Minion',  item: 'wheat',  baseSeconds: 16 },
 };
 export const MINION_MAX_TIER = 3;
 export const minionSeconds = (kind, tier) =>

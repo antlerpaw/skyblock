@@ -15,7 +15,8 @@ import {
   armorDefense, createItemEntity, mergeItemEntities, tickItemEntities,
   pickupItemEntities, ARMOR_START, OFFHAND_SLOT, ITEMS as GAME_ITEMS,
   PICKUP_DELAY_DROP, PICKUP_DELAY_THROW, ITEM_DESPAWN_SECONDS,
-  ITEM_MERGE_RADIUS, PAWCRAFT_VERSION,
+  ITEM_MERGE_RADIUS, PAWCRAFT_VERSION, DURABILITY, durabilityLeft,
+  validStack, returnStack, wearSlot, wearHeld, wearArmor,
 } from '../logic.mjs';
 import * as pawcraft from '../pawcraft.js';
 
@@ -723,4 +724,48 @@ test('block breaking: Minecraft hardness, tool speed, crack stages', async () =>
   assert.ok(r.progress < 0.1);
   r = tickMining(st, null, 0.1, 3);
   assert.equal(r.stage, -1);
+});
+
+test('durability: Minecraft pools, wear, break, save round trip', () => {
+  // Java values: wood 59, stone 131, iron 250, gold 32, bow 384, shield 336.
+  assert.equal(ITEMS.wooden_pickaxe.maxDurability, 59);
+  assert.equal(ITEMS.stone_sword.maxDurability, 131);
+  assert.equal(ITEMS.iron_axe.maxDurability, 250);
+  assert.equal(ITEMS.paw_pickaxe.maxDurability, 32);
+  assert.equal(ITEMS.bow.maxDurability, 384);
+  assert.equal(ITEMS.shield.maxDurability, 336);
+  assert.equal(ITEMS.leaf_wrap.maxDurability, 80);
+  assert.equal(ITEMS.iron_plates.maxDurability, 240);
+  for (const id of Object.keys(DURABILITY)) assert.equal(ITEMS[id].maxStack, 1, id);
+  assert.equal(durabilityLeft({ id: 'cobble', count: 64 }), null);
+  assert.equal(durabilityLeft({ id: 'iron_pickaxe', count: 1, damage: 190 }), 60);
+  // Wear down and break: slot clears at zero, counts stay in sync.
+  const st = freshState();
+  st.slots[0] = { id: 'wooden_pickaxe', count: 1, damage: 58 };
+  st.selected = 0;
+  assert.deepEqual(wearHeld(st, 1), { broken: true, left: 0, id: 'wooden_pickaxe' });
+  assert.equal(st.slots[0], null);
+  // Items without a pool never wear; armor wears per piece.
+  st.slots[1] = { id: 'cobble', count: 64 };
+  assert.equal(wearSlot(st, 1, 5).left, null);
+  assert.equal(st.slots[1].count, 64);
+  st.slots[ARMOR_START] = { id: 'leaf_cap', count: 1, damage: 54 };
+  st.slots[ARMOR_START + 1] = { id: 'iron_plates', count: 1 };
+  assert.deepEqual(wearArmor(st, 1), ['leaf_cap']);
+  assert.equal(st.slots[ARMOR_START], null);
+  assert.equal(st.slots[ARMOR_START + 1].damage, 1);
+  // Wear survives sanitize (save load), fully worn stacks are gone,
+  // junk damage on stackables is dropped.
+  assert.deepEqual(validStack({ id: 'iron_sword', count: 1, damage: 100 }),
+    { id: 'iron_sword', count: 1, damage: 100 });
+  assert.equal(validStack({ id: 'iron_sword', count: 1, damage: 250 }), null);
+  assert.deepEqual(validStack({ id: 'cobble', count: 64, damage: 9 }),
+    { id: 'cobble', count: 64 });
+  const saved = sanitizeState(JSON.parse(JSON.stringify(st)));
+  assert.equal(saved.slots[ARMOR_START + 1].damage, 1);
+  // Returning worn gear to storage keeps the wear, merging does not heal.
+  const st2 = freshState();
+  assert.equal(returnStack(st2, { id: 'stone_axe', count: 1, damage: 77 }), null);
+  const placed = st2.slots.find((x) => x && x.id === 'stone_axe');
+  assert.equal(placed.damage, 77);
 });
