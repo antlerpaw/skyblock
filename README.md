@@ -23,6 +23,10 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: Tools, armor and food icons are the shared PawCraft
+  0.8.0 hand drawn 16x16 pixel sprites from the vendored
+  `pawcraft-ui.js`, byte-identical in PawCraft, Bedwars and Skyblock.
+  Blocks and resources keep their local sprites.
 - 2026-12-27: Hand drawn 16x16 pixel icons for every block and
   item (all 45), own PawBlock art with no Mojang textures and no
   emoji item art. Each shape is a literal 16x16 pixel map in code,

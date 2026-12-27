@@ -65,3 +65,11 @@ test('skyblock inventory slots: durability bar, tooltip, stack counts', () => {
   // Chest tooltip adapter gets (id, stack), not a stack object.
   assert.match(html, /nameFor: \(id, st\) =>/);
 });
+
+test('skyblock tools armor food icons are the shared PawCraft sprites', () => {
+  const ui = readFileSync(new URL('../pawcraft-ui.js', import.meta.url), 'utf8');
+  assert.match(html, /import \{ createContainerUI, drawItemIcon, hasItemIcon \} from '.\/pawcraft-ui\.js'/);
+  assert.match(html, /if \(hasItemIcon\(id\)\) \{ drawItemIcon\(g, id, S\); return; \}/);
+  assert.match(ui, /export function itemIconPixels/);
+  assert.match(ui, /golden_apple: 'apple'/);
+});

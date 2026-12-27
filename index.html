@@ -222,7 +222,7 @@ import {
   REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
   breakSecondsFor, createMiningState, tickMining,
 } from './logic.mjs';
-import { createContainerUI } from './pawcraft-ui.js';
+import { createContainerUI, drawItemIcon, hasItemIcon } from './pawcraft-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1199,6 +1199,10 @@ const PIXEL_ICONS = {
 };
 const PIXEL_ICON_CACHE = {};
 function drawPixelIcon(g, id, S = 16) {
+  // Tools, armor and food use the shared PawCraft sprite maps from the
+  // vendored pawcraft-ui.js, byte-identical in PawCraft, Bedwars and
+  // Skyblock. Blocks and resources keep the local maps below.
+  if (hasItemIcon(id)) { drawItemIcon(g, id, S); return; }
   const [shape, pal] = PIXEL_ICONS[id] || PIXEL_ICONS.planks;
   const rows = PIXEL_ART[shape], u = S / 16;
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
