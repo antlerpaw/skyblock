@@ -166,7 +166,7 @@ test('portrait block only for coarse pointers in portrait', () => {
 
 
 test('pawcraft: framework module is the shared core, logic re-exports it', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.9.0');
+  assert.equal(PAWCRAFT_VERSION, '0.10.0');
   // Canonical PawCraft core, vendored byte-identical. Logic wraps it with
   // PawBlock item defs and count sync, so wrappers differ from raw core.
   assert.equal(pawcraft.SLOT_COUNT, 41);
@@ -606,7 +606,7 @@ test('fortune: separate per skill, mining no longer boosts crops or logs', () =>
 
 test('pawcraft 0.5.0 physics helpers re-exported (DAO #431)', async () => {
   const logic = await import('../logic.mjs');
-  assert.equal(logic.PAWCRAFT_VERSION, '0.9.0');
+  assert.equal(logic.PAWCRAFT_VERSION, '0.10.0');
   assert.equal(logic.REACH_CREATIVE, 4.5);
   assert.equal(logic.PLAYER_WIDTH, 0.6);
   assert.equal(logic.aabbIntersects(
@@ -768,4 +768,36 @@ test('durability: Minecraft pools, wear, break, save round trip', () => {
   assert.equal(returnStack(st2, { id: 'stone_axe', count: 1, damage: 77 }), null);
   const placed = st2.slots.find((x) => x && x.id === 'stone_axe');
   assert.equal(placed.damage, 77);
+});
+
+test('cobble generator: lava and water rules via PawCraft core', async () => {
+  const logic = await import('../logic.mjs');
+  // The exact grid the island generator resolves every cycle:
+  // lava source, reflowed lava in the middle, water beside it.
+  const cells = new Map([
+    ['-6,0,0', { type: 'lava', source: true }],
+    ['-4,0,0', { type: 'lava', source: false }],
+    ['-3,0,0', { type: 'water', source: false }],
+    ['-2,0,0', { type: 'water', source: true }],
+  ]);
+  const r = logic.tickFluidInteractions(cells);
+  assert.deepEqual(r.formed, [{ x: -4, y: 0, z: 0, id: 'cobblestone', rule: 'flowing-lava-meets-water' }]);
+  assert.ok(r.cells.has('-6,0,0'), 'lava source survives for the next cycle');
+  assert.equal(logic.fluidContact({ type: 'lava', source: true }, 'water'), 'obsidian');
+  assert.equal(logic.fluidContact('water', 'lava', { fromAbove: true }), 'stone');
+});
+
+test('movement wiring: tickMovement sprint, sneak, swim, fall via logic', async () => {
+  const logic = await import('../logic.mjs');
+  const ground = (x, y, z) => y < 0;
+  const body = () => ({ pos: { x: .5, y: 0, z: .5 }, vel: { x: 0, y: 0, z: 0 }, onGround: true });
+  assert.equal(logic.tickMovement(body(), { z: -1, sprint: true }, .1, ground, {}).speed, 5.612);
+  assert.equal(logic.tickMovement(body(), { z: -1, sneak: true }, .1, ground, {}).speed, 1.295);
+  const swim = body(); swim.pos.y = 3; swim.onGround = false;
+  assert.equal(logic.tickMovement(swim, { z: -1 }, .1, () => false, { inWater: true }).speed, 2.2);
+  const drop = body(); drop.pos.y = 8; drop.onGround = false; drop.peakY = 8;
+  let r = { fallDamage: 0 };
+  for (let i = 0; i < 200 && !drop.onGround; i++)
+    r = logic.tickMovement(drop, {}, .05, ground, {});
+  assert.equal(r.fallDamage, 5);
 });

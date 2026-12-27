@@ -23,6 +23,20 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: PawCraft 0.10.0 vendored byte-identical, movement
+  and cobble generator. The game loop now calls PawCraft
+  tickMovement: Ctrl or full joystick sprint at wiki speed,
+  Shift sneak with lower eye height and edge guard, swimming in
+  water, fall damage from the fall peak, step assist onto one
+  block ledges, touch SNEAK and SPRINT buttons. The private
+  island has a working cobblestone generator west of spawn:
+  lava source and flowing lava meet flowing water, core
+  tickFluidInteractions forms cobblestone, mine it and the lava
+  reflows and forms more. Water on a lava source makes obsidian
+  and lava from above on water makes stone in the core rules
+  and tests. Lava burns, the water end swims. Tests 48/48.
+  Honest gaps: generator channels are fixed, no free fluid flow
+  simulation in the world yet, full 1:1 is not claimed.
 - 2026-12-27: Tools, armor and food icons are the shared PawCraft
   0.8.0 hand drawn 16x16 pixel sprites from the vendored
   `pawcraft-ui.js`, byte-identical in PawCraft, Bedwars and Skyblock.
@@ -217,7 +231,7 @@ Desktop:
 - Click the game to capture the mouse, mouse to look, WASD to move
 - Left click: break, harvest, attack, talk, collect
 - Right click: place the selected block, or use a crafting table
-- Space: jump, Shift: sprint
+- Space: jump, Ctrl: sprint, Shift: sneak with edge guard
 - E: inventory and 2x2 crafting, F: talk, collect or use
 - Q: drop one item, Ctrl+Q: drop the whole selected stack
 - 1 to 9 and mouse wheel: select hotbar slot
