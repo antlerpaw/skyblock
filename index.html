@@ -18,7 +18,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#79a6ff;font-family:"C
 .mcbtn.green{background:#4c8a3f}.mcbtn.green:hover{background:#5da34d}
 .slot{background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737;position:relative;display:flex;align-items:center;justify-content:center}
 .slot .cnt{position:absolute;right:2px;bottom:0;color:#fff;font-weight:700;font-size:13px;text-shadow:2px 2px 0 #222}
-.slot .ic{font-size:24px;line-height:1;filter:drop-shadow(2px 2px 0 #0006)}
+.slot .ic{font-size:24px;line-height:1;filter:drop-shadow(2px 2px 0 #0006);display:flex;align-items:center;justify-content:center}
+.pixicon{width:34px;height:34px;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
+.pixicon.sm{width:22px;height:22px;vertical-align:-5px}
+.pc-icon .pixicon{width:32px;height:32px}
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;color:#fff}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:700;text-shadow:2px 2px 0 #000;opacity:.9}
@@ -36,10 +39,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#79a6ff;font-family:"C
 .toast{background:#000b;color:#fff;font-weight:700;padding:6px 12px;margin-top:5px;text-shadow:2px 2px 0 #000;display:inline-block;clear:both}
 .toast.gold{color:#ffe45e}.toast.good{color:#8f8}
 #prompt{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:#000a;color:#ffe45e;font-weight:700;padding:5px 12px;text-shadow:2px 2px 0 #000}
-#hotbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:3px;pointer-events:auto;background:#0007;padding:4px;border:2px solid #fff6}
-#hotbar .slot{width:52px;height:52px;cursor:pointer}
+#hotbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:3px;pointer-events:auto;background:#0007;padding:4px;border:2px solid #fff6;max-width:96vw;z-index:6}
+#hotbar .slot{width:min(52px,9.6vw);height:min(52px,9.6vw);flex:0 0 auto;cursor:pointer}
 #hotbar .slot.sel{outline:3px solid #fff;outline-offset:-1px;z-index:1}
-#topbtns{position:absolute;right:10px;bottom:10px;display:flex;gap:5px;pointer-events:auto}
+#topbtns{position:absolute;right:10px;bottom:76px;display:flex;gap:5px;pointer-events:auto;z-index:6}
 #topbtns .mcbtn{padding:8px 10px;font-size:14px}
 #lockHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#000b;color:#fff;font-weight:700;padding:8px 14px;text-shadow:2px 2px 0 #000}
 /* Panels */
@@ -118,7 +121,7 @@ body.touch #touch{display:block}
 @media(max-width:900px){
  #sidebar{min-width:150px;max-width:44vw;padding:6px 8px}#sidebar h3{font-size:14px}#sidebar .obj{font-size:11px}
  #stats{font-size:12px;padding:5px 7px}#hpbar{width:110px}
- #hotbar .slot{width:42px;height:42px}#hotbar .slot .ic{font-size:19px}
+ #hotbar .slot{width:min(42px,9.6vw);height:min(42px,9.6vw)}#hotbar .slot .ic{font-size:19px}.pixicon{width:28px;height:28px}
  #toasts{bottom:150px}.toast{font-size:13px}
  #sidebar{max-width:240px}
  #topbtns{bottom:auto;top:8px;right:auto;left:50%;transform:translateX(-50%)}
@@ -140,7 +143,7 @@ body.touch #touch{display:block}
   <div id="sidebar"><h3>🐾 PAWBLOCK</h3><div id="objectives"></div></div>
   <div id="prompt" class="hidden"></div>
   <div id="toasts"></div>
-  <div id="lockHint" class="hidden">Click to capture the mouse</div>
+  <div id="lockHint" class="hidden">Click captures mouse - mining works without lock too, drag with middle mouse to look</div>
   <div id="selName"></div>
   <div id="hotbar"></div>
   <div id="topbtns">
@@ -173,8 +176,8 @@ body.touch #touch{display:block}
     <b>Your island, your grind.</b> Chop the tree, mine the rock, step through the portal to the Hub,
     then farm, forest and mine your way up. Skills, collections, three minions that keep working
     offline, a coin market that moves, and a bank that keeps your purse safe from death.<br><br>
-    <b>Desktop:</b> click captures mouse, WASD move, mouse look, hold left click to break blocks (cracks show progress) / attack,
-    right click place selected block or use a crafting table, Space jump, Shift sprint,
+    <b>Desktop:</b> click captures mouse (mining and placing also work without pointer lock, middle-drag looks around), WASD move, mouse look, hold left click to break blocks (cracks show progress) / attack,
+    right click place selected block, talk, collect or use a crafting table, Space jump, Shift sprint,
     E inventory (2x2 crafting), F swap hands, right click talk / collect / use, Q drop one, Ctrl+Q drop stack, 1-9 and wheel hotbar, F5 camera, Esc cursor.<br>
     You start with empty hands, like Minecraft survival. Chop a tree, press E, craft planks, sticks and a crafting table.<br>
     <b>Phone:</b> landscape only. Left joystick, drag right side to look, HIT / JUMP / USE / PLACE buttons.<br><br>
@@ -592,6 +595,66 @@ const toolInHand = box('log', .46, -.26, -.88, .055, .36, .055, camera);
 toolInHand.rotation.x = 0.9;
 const zoneAt = (x, z) => Object.entries(ZONES).find(([, zn]) => Math.hypot(x - zn.x, z - zn.z) < zn.r + 4)?.[0] || player.zone;
 
+
+// Hand drawn pixel item icons, drawn in code on a 16x16 grid.
+// No emoji item art in the inventory: every icon is chunky pixels
+// with a dark outline, like a hand made sprite sheet.
+const PIXEL_ICON_CACHE = {};
+function drawPixelIcon(g, id, S = 16) {
+  const u = S / 16, R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * u, y * u, w * u, h * u); };
+  const D = '#241a12';
+  const mat = id.startsWith('wooden') || id === 'stick' ? ['#b08d4f', '#8a6b3a']
+    : id.startsWith('stone') || id === 'cobble' ? ['#9a9a9a', '#666']
+    : id.startsWith('iron') ? ['#e8e8e8', '#9a9a9a']
+    : id.startsWith('leaf') ? ['#58c93f', '#2f7a26']
+    : id.startsWith('paw') ? ['#ffd93b', '#d9a441'] : ['#b08d4f', '#8a6b3a'];
+  const cube = (top, side, dark) => { R(2,3,12,2,D); R(3,4,10,2,top); R(2,6,12,8,D); R(3,7,10,6,side);
+    R(3,9,10,1,dark); R(7,7,1,6,dark); R(3,7,2,2,top); };
+  if (id === 'wood') { cube('#c9a86a','#6b4f2e','#4e3a22'); R(5,4,2,2,'#8a6b3a'); R(9,4,2,2,'#8a6b3a'); }
+  else if (id === 'planks') { cube('#d9b878','#b08d4f','#8a6b3a'); R(3,10,10,1,'#8a6b3a'); }
+  else if (id === 'dirt') cube('#7a5233','#8a5f3c','#5f3d22');
+  else if (id === 'cobble') { cube('#a8a8a8','#7d7d7d','#555'); R(4,8,3,2,'#999'); R(9,10,3,2,'#666'); }
+  else if (id === 'crafting_table') { cube('#d9b878','#a88447','#5f4527'); R(5,8,6,4,'#8a6b3a'); R(7,8,2,4,D); }
+  else if (id === 'furnace') { cube('#8a8a8a','#666','#333'); R(5,8,6,4,'#1c1c1c'); R(6,10,4,2,'#ff9f1c'); }
+  else if (id === 'chest') { cube('#c9a86a','#a88447','#5f4527'); R(7,8,2,3,'#d9d9d9'); }
+  else if (id === 'torch') { R(7,6,2,8,D); R(7,7,2,6,'#6b4f2e'); R(6,2,4,4,D); R(7,3,2,2,'#ffd93b'); R(7,4,1,1,'#fff3b0'); }
+  else if (id === 'stick') { for (let i=0;i<9;i++) R(4+i,11-i,2,2,i%2?'#8a6b3a':'#b08d4f'); }
+  else if (id.includes('pickaxe')) { for (let i=0;i<9;i++) R(4+i,11-i,2,2,'#6b4f2e');
+    R(2,2,11,2,D); R(3,3,9,1,mat[0]); R(2,4,2,3,mat[1]); R(12,4,2,3,mat[1]); if(id.startsWith('paw')){R(6,5,4,3,'#ff8fb3');} }
+  else if (id.includes('axe')) { for (let i=0;i<9;i++) R(4+i,11-i,2,2,'#6b4f2e');
+    R(8,1,6,7,D); R(9,2,4,5,mat[0]); R(12,3,1,3,'#fff'); }
+  else if (id.includes('sword')) { for (let i=0;i<9;i++) R(5+i,10-i,2,2,mat[0]);
+    R(12,1,2,2,'#fff'); R(3,10,4,2,'#5f4527'); R(2,12,3,3,'#6b4f2e'); }
+  else if (id === 'bow') { R(4,1,2,13,D); R(5,2,1,11,'#6b4f2e'); R(6,2,5,1,'#eee'); R(10,3,1,9,'#eee'); R(6,12,5,1,'#eee'); R(7,7,5,1,'#d9b878'); }
+  else if (id === 'shield') { R(3,2,10,11,D); R(4,3,8,9,'#a88447'); R(7,3,2,9,'#6b4f2e'); R(4,6,8,2,'#8a6b3a'); }
+  else if (id.includes('cap') || id.includes('helm')) { R(3,5,10,5,D); R(4,4,8,5,mat[0]); R(2,9,12,2,mat[1]); }
+  else if (id.includes('wrap') || id.includes('plates')) { R(3,3,10,10,D); R(4,4,8,8,mat[0]); R(7,4,2,8,mat[1]); R(2,4,2,4,mat[0]); R(12,4,2,4,mat[0]); }
+  else if (id.includes('leggings') || id.includes('greaves')) { R(4,2,8,4,D); R(4,3,8,3,mat[0]); R(4,6,3,8,mat[0]); R(9,6,3,8,mat[0]); R(4,12,3,2,mat[1]); R(9,12,3,2,mat[1]); }
+  else if (id.includes('boots')) { R(3,4,4,8,mat[0]); R(9,4,4,8,mat[0]); R(2,11,6,3,D); R(8,11,6,3,D); R(3,11,4,2,mat[1]); R(9,11,4,2,mat[1]); }
+  else if (id === 'wheat') { R(7,4,2,10,'#8a6b3a'); for(let i=0;i<4;i++){R(4,3+i*2,3,2,'#d9b93a');R(9,3+i*2,3,2,'#e8cc52');} R(7,1,2,3,'#e8cc52'); }
+  else if (id === 'coal') { R(4,5,8,7,D); R(5,4,6,7,'#2b2b2b'); R(6,6,2,2,'#555'); }
+  else if (id === 'iron') { R(4,6,8,6,D); R(5,5,6,6,'#d8a583'); R(6,7,2,2,'#b57a52'); }
+  else if (id === 'iron_ingot') { R(2,8,12,4,D); R(4,6,8,3,'#e8e8e8'); R(3,9,10,2,'#c9c9c9'); }
+  else if (id === 'bone') { R(5,5,6,6,'#f2ead8'); R(3,3,4,4,'#f2ead8'); R(9,9,4,4,'#f2ead8'); R(4,4,2,2,D); }
+  else if (id === 'string') { R(4,4,8,8,D); R(5,5,6,6,'#eee'); R(6,6,4,4,'#bbb'); R(7,7,2,2,'#fff'); }
+  else if (id === 'bread') { R(2,6,12,6,D); R(3,5,10,6,'#d9a441'); R(5,6,2,2,'#f2d492'); R(9,6,2,2,'#f2d492'); }
+  else if (id === 'egg') { R(5,3,6,10,D); R(6,4,4,8,'#fff8ea'); }
+  else if (id === 'snowball') { R(4,4,8,8,D); R(5,5,6,6,'#fff'); R(6,6,2,2,'#cfe8ff'); }
+  else if (id === 'ender_pearl') { R(4,4,8,8,D); R(5,5,6,6,'#2e8a7a'); R(6,6,2,2,'#aef2e2'); }
+  else if (id === 'sign') { R(2,3,12,6,D); R(3,4,10,4,'#b08d4f'); R(7,9,2,5,'#6b4f2e'); }
+  else if (id === 'bone_meal') { R(5,6,6,7,D); R(6,5,4,7,'#f2ead8'); R(7,3,2,3,'#fff'); }
+  else { cube(mat[0], mat[1], D); }
+}
+function pixelIcon(id, cls = '') {
+  if (!PIXEL_ICON_CACHE[id]) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+    drawPixelIcon(cv.getContext('2d'), id, 16);
+    PIXEL_ICON_CACHE[id] = cv.toDataURL();
+  }
+  const name = ITEMS[id]?.name || id;
+  return `<img class="pixicon ${cls}" src="${PIXEL_ICON_CACHE[id]}" alt="${name}" draggable="false">`;
+}
+
 function refreshHud() {
   $('coins').textContent = fmt(state.coins);
   $('bank').textContent = fmt(state.bank);
@@ -611,8 +674,8 @@ function refreshHud() {
 function slotHTML(stack, { selected = false, attrs = '', title = '', ghostId = null } = {}) {
   const def = stack && ITEMS[stack.id];
   const cnt = stack && stack.count > 1 ? `<span class="cnt">${stack.count}</span>` : '';
-  const inner = stack ? `<span class="ic">${def.icon}</span>${cnt}`
-    : ghostId && ITEMS[ghostId] ? `<span class="ic ghost">${ITEMS[ghostId].icon}</span>`
+  const inner = stack ? `<span class="ic">${pixelIcon(stack.id)}</span>${cnt}`
+    : ghostId && ITEMS[ghostId] ? `<span class="ic ghost">${pixelIcon(ghostId)}</span>`
     : title ? `<span class="ic" style="opacity:.45">${title}</span>` : '';
   return `<div class="slot${selected ? ' sel' : ''}" ${attrs} aria-label="${def ? def.name : 'Empty slot'}">${inner}</div>`;
 }
@@ -631,8 +694,16 @@ function renderHotbar() {
   $('selName').textContent = st ? ITEMS[st.id].name : '';
   // The hand shows the selected item. Empty slot, empty fist.
   toolInHand.visible = started && !player.tpp && !!st;
-  if (st) toolInHand.material = ITEMS[st.id].tool ? MAT.log
-    : (PLACE_MAT[st.id] ? MAT[PLACE_MAT[st.id]] : MAT.wheat);
+  if (st) {
+    const def = ITEMS[st.id];
+    toolInHand.material = def.tool || def.weapon ? MAT.log
+      : (PLACE_MAT[st.id] ? MAT[PLACE_MAT[st.id]] : MAT.wheat);
+    // Held blocks are cubes, tools are sticks. A log or plank in
+    // hand must never render as a thin pink slab.
+    if (PLACE_MAT[st.id]) { toolInHand.scale.set(.30, .30, .30); toolInHand.rotation.set(.25, .6, 0); }
+    else if (def.tool || def.weapon) { toolInHand.scale.set(.055, .42, .055); toolInHand.rotation.set(.9, 0, -.35); }
+    else { toolInHand.scale.set(.20, .20, .20); toolInHand.rotation.set(.3, .5, 0); }
+  }
 }
 
 // ---------------- progression actions ----------------
@@ -672,9 +743,8 @@ const iconTexCache = {};
 function iconSprite(id) {
   if (!iconTexCache[id]) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-    const g = cv.getContext('2d');
-    g.font = '46px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(ITEMS[id].icon, 32, 34);
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    drawPixelIcon(g, id, 64);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     iconTexCache[id] = t;
   }
@@ -739,7 +809,7 @@ function tickDrops(dt, t) {
   }
   for (const pk of pickups) {
     creditGather(pk.id, pk.count, pk.meta || {});
-    toast(`${ITEMS[pk.id].icon} +${pk.count} ${ITEMS[pk.id].name}`);
+    toast(`+${pk.count} ${ITEMS[pk.id].name}`);
     sfx.pop();
   }
   if (pickups.length) { save(); refreshHud(); checkObjectiveToast(prev); }
@@ -1076,7 +1146,7 @@ function openChest(block) {
     chestUI = createContainerUI({
       container: { slots },
       inventory: { slots: state.slots },
-      iconFor: (st) => ITEMS[st.id]?.icon || '📦',
+      iconFor: (id) => pixelIcon(id),
       nameFor: (st) => ITEMS[st.id]?.name || st.id,
       title: 'Chest',
       defs: ITEMS,
@@ -1136,7 +1206,7 @@ function dropSelected(wholeStack) {
 const TABS = [['inventory', '🎒 Inventory'], ['skills', '⭐ Skills'], ['minions', '🤖 Minions'], ['shop', '🛒 Merchant'],
   ['market', '📈 Market'], ['bank', '🏦 Bank'], ['save', '💾 Save'], ['help', '☰ Menu']];
 const costText = (cost) => !cost ? 'Owned' :
-  [cost.coins ? `🪙${cost.coins}` : '', ...Object.entries(cost.items || {}).map(([id, n]) => `${ITEMS[id].icon}${n}`)].join(' ');
+  [cost.coins ? `🪙${cost.coins}` : '', ...Object.entries(cost.items || {}).map(([id, n]) => `${pixelIcon(id, 'sm')}${n}`)].join(' ');
 function openPanel(tab, opts = {}) {
   if ((panelTab === 'inventory' || panelTab === 'furnace') &&
       tab !== 'inventory' && tab !== 'furnace') returnCursorAndGrid();
@@ -1176,7 +1246,7 @@ function renderCursor() {
   const el = $('cursorStack');
   if (!cursorStack) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'flex';
-  el.innerHTML = `<span class="ic">${ITEMS[cursorStack.id].icon}</span>` +
+  el.innerHTML = `<span class="ic">${pixelIcon(cursorStack.id)}</span>` +
     (cursorStack.count > 1 ? `<span class="cnt">${cursorStack.count}</span>` : '');
 }
 addEventListener('pointermove', (e) => {
@@ -1199,7 +1269,7 @@ function renderPanel() {
     const slot = (st, zone, i, title, ghostId) =>
       slotHTML(st, { attrs: `data-inv="${zone}" data-i="${i}"`, title: title || '', ghostId })
         .replace('class="slot', 'class="slot mcslot');
-    const armorPh = ['🪖', '👕', '👖', '🥾'];
+    const armorPh = ['leaf_cap', 'leaf_wrap', 'leaf_leggings', 'leaf_boots'];
     const book = bookOpen ? `<div class="invbook open">
       <input id="bookSearch" placeholder="Search..." style="width:100%;margin-bottom:4px">
       ${RECIPES.filter((r) => recipeLayout(r, craftSize)).map((r) => {
@@ -1215,11 +1285,11 @@ function renderPanel() {
       <div class="invtop">
         ${craftSize === 2 ? `<div>
           <div class="armorcol">${state.slots.slice(ARMOR_START, OFFHAND_SLOT).map((st, i) =>
-            slot(st, 'armor', i, st ? '' : armorPh[i])).join('')}</div>
+            slot(st, 'armor', i, '', st ? null : armorPh[i])).join('')}</div>
         </div>
         <div>
-          <div class="invpreview">🐶</div>
-          ${slot(state.slots[OFFHAND_SLOT], 'offhand', 0, state.slots[OFFHAND_SLOT] ? '' : '🛡️')}
+          <div class="invpreview"><svg viewBox="0 0 64 64" width="72" height="72" shape-rendering="crispEdges"><rect x="14" y="10" width="10" height="18" fill="#8a5a2e"/><rect x="40" y="10" width="10" height="18" fill="#8a5a2e"/><rect x="16" y="14" width="32" height="30" fill="#e8b88a"/><rect x="22" y="26" width="5" height="7" fill="#222"/><rect x="37" y="26" width="5" height="7" fill="#222"/><rect x="29" y="36" width="6" height="4" fill="#222"/><rect x="20" y="46" width="24" height="12" fill="#ff8fb3"/></svg></div>
+          ${slot(state.slots[OFFHAND_SLOT], 'offhand', 0, '', state.slots[OFFHAND_SLOT] ? null : 'shield')}
         </div>` : ''}
         <div>
           ${craftSize === 2 ? '<div class="invlabel">Crafting</div>' : ''}
@@ -1277,7 +1347,7 @@ function renderPanel() {
       <div class="grid">${RESOURCE_IDS.filter((id) => ITEMS[id].skill).map((id) => {
         const c = state.collections[id] || 0, t = collectionTier(c);
         const rewards = collectionRewards(id, state);
-        return `<div class="card"><h4>${ITEMS[id].icon} ${ITEMS[id].name}</h4>
+        return `<div class="card"><h4>${pixelIcon(id, 'sm')} ${ITEMS[id].name}</h4>
           <p>${fmt(c)} collected · tier ${t.tier}${t.next ? ` · next at ${t.next}` : ' · MAX'}</p>
           <div class="bar"><i style="transform:scaleX(${t.progress})"></i></div>
           ${rewards.length ? `<p class="small">Recipes: ${rewards.map((r) =>
@@ -1289,7 +1359,7 @@ function renderPanel() {
       Storage caps stop them, so collect often. Offline progress is counted from real time when you return.</p>
       <div class="grid">${Object.entries(MINION_DEFS).map(([kind, def]) => {
         const m = state.minions[kind], up = minionUpgradeCost(kind, m.tier);
-        return `<div class="card"><h4>${def.icon} ${def.name} · Tier ${['I', 'II', 'III'][m.tier - 1]}</h4>
+        return `<div class="card"><h4>${pixelIcon(def.item, 'sm')} ${def.name} · Tier ${['I', 'II', 'III'][m.tier - 1]}</h4>
           <p>Stored: <b>${m.stored} / ${minionCap(m.tier)}</b> ${ITEMS[def.item].name}<br>
           Speed: 1 every ${minionSeconds(kind, m.tier)}s</p>
           <div class="bar"><i style="transform:scaleX(${m.stored / minionCap(m.tier)})"></i></div>
@@ -1303,7 +1373,7 @@ function renderPanel() {
       t.pieces.length && ownsArmorSet(state, t.id) ? i : 0));
     body = `<h2>🛒 Merchant</h2><p class="small">Fixed NPC prices. The Market Broker sometimes pays more, sometimes less.</p>
       <table><tr><th>Item</th><th>You have</th><th>Sell price</th><th></th></tr>
-      ${RESOURCE_IDS.map((id) => `<tr><td>${ITEMS[id].icon} ${ITEMS[id].name}</td><td>${state.inventory[id] || 0}</td>
+      ${RESOURCE_IDS.map((id) => `<tr><td>${pixelIcon(id, 'sm')} ${ITEMS[id].name}</td><td>${state.inventory[id] || 0}</td>
         <td>🪙 ${ITEMS[id].npc} each</td>
         <td><button class="mcbtn" data-act="sell-npc" data-id="${id}" data-n="1" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell 1</button>
         <button class="mcbtn" data-act="sell-npc" data-id="${id}" data-n="all" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell all</button></td></tr>`).join('')}
@@ -1324,7 +1394,7 @@ function renderPanel() {
       <table><tr><th>Item</th><th>Price</th><th>Trend</th><th>You have</th><th>Trade</th></tr>
       ${RESOURCE_IDS.map((id) => {
         const p = marketPrice(id, now), tr = marketTrend(id, now);
-        return `<tr><td>${ITEMS[id].icon} ${ITEMS[id].name}</td><td>🪙 ${p.toFixed(1)}</td>
+        return `<tr><td>${pixelIcon(id, 'sm')} ${ITEMS[id].name}</td><td>🪙 ${p.toFixed(1)}</td>
           <td class="${tr}">${tr === 'up' ? '▲ rising' : tr === 'down' ? '▼ falling' : '● flat'}</td>
           <td>${state.inventory[id] || 0}</td>
           <td><button class="mcbtn" data-act="sell-market" data-id="${id}" data-n="1" ${(state.inventory[id] || 0) ? '' : 'disabled'}>Sell 1</button>
@@ -1356,8 +1426,8 @@ function renderPanel() {
       <p><b>Objective:</b> ${currentObjective(state).text}</p>
       <p class="row"><b>Fast travel:</b>
         ${Object.entries(ZONES).map(([id, zn]) => `<button class="mcbtn" data-act="travel" data-id="${id}">${zn.name}</button>`).join('')}</p>
-      <p><b>Desktop:</b> click captures mouse · WASD · mouse look · hold left click to break blocks (cracks show progress) / attack ·
-      right click place selected block or use crafting table · Space jump · Shift sprint ·
+      <p><b>Desktop:</b> click captures mouse, mining also works without lock and middle-drag looks around · WASD · mouse look · hold left click to break blocks (cracks show progress) / attack ·
+      right click place selected block, talk, collect or use crafting table · Space jump · Shift sprint ·
       E inventory and 2x2 crafting · F swap hands, right click talk / collect / use · Q drop one · Ctrl+Q drop whole stack ·
       1-9 and mouse wheel hotbar · F5 first / third person · Esc cursor<br>
       <b>Phone:</b> landscape only · joystick · drag right side to look · HIT / JUMP / USE / PLACE ·
@@ -1701,16 +1771,26 @@ addEventListener('wheel', (e) => {
   selectSlot((state.selected + (e.deltaY > 0 ? 1 : 8)) % 9);
 });
 const canvas = $('c');
+let lookDrag = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (!started || panelTab || isPortraitBlocked()) return;
-  if (!COARSE && !document.pointerLockElement) {
-    try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r?.catch) r.catch(() => canvas.requestPointerLock()); }
-    catch { canvas.requestPointerLock(); }
-    return;
+  if (!COARSE && !document.pointerLockElement && e.button !== 1) {
+    // Ask for pointer lock, but never eat the click: mining and
+    // placing work without lock (iframe, denied lock, Jan testing).
+    try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r?.catch) r.catch(() => {}); }
+    catch {}
   }
+  if (e.button === 1) { e.preventDefault(); lookDrag = { x: e.clientX, y: e.clientY }; return; }
   if (e.button === 0) { attackHeld = true; hitAction(); }
   if (e.button === 2) placeAction();
 });
+addEventListener('pointermove', (e) => {
+  if (!lookDrag || panelTab) return;
+  player.yaw -= (e.clientX - lookDrag.x) * 0.005;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - (e.clientY - lookDrag.y) * 0.005));
+  lookDrag = { x: e.clientX, y: e.clientY };
+});
+addEventListener('pointerup', (e) => { if (e.button === 1) lookDrag = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointerup', () => { attackHeld = false; resetMining(); });
 addEventListener('pointercancel', () => { attackHeld = false; resetMining(); });
@@ -1806,7 +1886,7 @@ function frame(nowMs) {
     // interact prompt
     const near = nearestInteract();
     $('prompt').classList.toggle('hidden', !near);
-    if (near) $('prompt').textContent = (COARSE ? near.text.replace('F:', 'USE:') : near.text);
+    if (near) $('prompt').textContent = COARSE ? near.text.replace('Right click:', 'USE:') : near.text;
     // hp regen
     regenT += dt;
     if (regenT > 1) { regenT = 0; if (hp < stats.maxHp) { hp = Math.min(stats.maxHp, hp + 2); refreshHud(); } }
@@ -1879,7 +1959,7 @@ function frame(nowMs) {
   swing = Math.max(0, swing - dt * 5);
   const sw = Math.sin(swing * Math.PI);
   hand.position.y = -0.44 + sw * 0.18; hand.rotation.x = 0.5 - sw * 0.9;
-  toolInHand.position.y = -0.26 + sw * 0.24; toolInHand.rotation.x = 0.9 - sw * 1.1;
+  toolInHand.position.y = -0.26 + sw * 0.24; toolInHand.rotation.x = (toolInHand.scale.x > .15 ? .25 : .9) - sw * 1.1;
   if (!started) { // menu backdrop: slow orbit over the private island
     camera.position.set(Math.sin(t * 0.12) * 17, 8.5, Math.cos(t * 0.12) * 17);
     camera.lookAt(0, 1.2, 0);

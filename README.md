@@ -23,6 +23,15 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-27: Inventory pixel icons and control fixes. Item icons
+  in the inventory, hotbar, chest, cursor and drops are now hand
+  drawn 16x16 pixel sprites drawn in code, no realistic emoji item
+  art. Mining and placing work without pointer lock (the click is
+  no longer eaten by the lock request, middle-drag looks around),
+  the top buttons no longer overlap hotbar slots 8 and 9, the
+  touch guide prompt says USE like the button, and a held log or
+  plank renders as a brown cube, not a thin pink slab. Tests 41/41.
+
 - 2026-12-27: Block breaking animation, Minecraft style. Holding
   attack now mines over time instead of instant-breaking: crack
   overlay stages 0 to 9 spread over the block, dig particles fly,

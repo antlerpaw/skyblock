@@ -1,1 +1,1 @@
-{"name":"pawblock","private":true,"type":"module","scripts":{"test":"node --test tests/logic.test.mjs"}}
+{"name": "pawblock", "private": true, "type": "module", "scripts": {"test": "node --test tests/logic.test.mjs tests/ui.test.mjs"}}
