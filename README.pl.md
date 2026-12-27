@@ -53,6 +53,65 @@ pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
   nim. Dowód screenshot 740x360, testy 49/49. Uczciwy brak: napis
   generatora dalej może wejść pod panel zależnie od kąta kamery.
 
+- 2026-12-27: PawCraft 0.10.1 zvendorowane bajt-identycznie, plus
+  clamp dt klatki: stary timestamp requestAnimationFrame po wolnym
+  ładowaniu robił dt ujemne i upuszczał gracza pod wyspę na śmierć
+  w pustce, teraz naprawione w rdzeniu i tutaj. Nowy hak dowodowy
+  ?shot&swim stawia gracza w wodzie generatora w trzeciej osobie.
+  HUD landscape na telefonie: panel celów nie nachodzi już na
+  przyciski dotykowe, maskotka chowa się na niskich ekranach, żeby
+  sterowanie było czyste. Testy 48/48.
+
+- 2026-12-27: PawCraft 0.10.0 zvendorowane bajt-identycznie, ruch
+  i generator bruku. Pętla gry woła teraz PawCraft tickMovement:
+  Ctrl albo pełny joystick to sprint z prędkością z wiki, Shift to
+  sneak z niższą wysokością oczu i strażnikiem krawędzi, pływanie
+  w wodzie, obrażenia od upadku z wierzchołka, step assist na
+  półki jednoblokowe, przyciski dotykowe SNEAK i SPRINT. Prywatna
+  wyspa ma działający generator bruku na zachód od spawnu: źródło
+  lawy i płynąca lawa spotykają płynącą wodę, rdzeniowe
+  tickFluidInteractions formuje bruk, wykop go, a lawa wraca
+  i formuje więcej. Woda na źródle lawy robi obsydian, a lawa
+  z góry na wodę robi kamień w zasadach rdzenia i testach. Lawa
+  parzy, koniec wodny pływa. Testy 48/48. Uczciwe luki: kanały
+  generatora są stałe, symulacji swobodnego przepływu płynów
+  w świecie jeszcze nie ma, pełne 1:1 nie jest deklarowane.
+- 2026-12-27: ikony narzędzi, zbroi i jedzenia to wspólne ręcznie
+  rysowane sprite'y pikselowe 16x16 PawCraft 0.8.0 z vendoringowanego
+  `pawcraft-ui.js`, bajt-identyczne w PawCraft, Bedwars i Skyblock.
+  Bloki i surowce zachowują lokalne sprite'y.
+- 2026-12-27: ręcznie rysowane ikony pikselowe 16x16 dla każdego
+  bloku i przedmiotu (wszystkie 45), własna grafika PawBlock bez
+  tekstur Mojanga i bez emoji jako grafiki przedmiotów. Każdy
+  kształt to dosłowna mapa pikseli 16x16 w kodzie, materiały ją
+  przekolorowują (drewno, kamień, żelazo, liść, złota łapa), a ikony
+  pokazują się w ekwipunku, hotbarze, skrzyni, piecu, kursorze,
+  książce receptur, kartach sprzętu sklepu Merchanta, rynku,
+  kolekcjach, minionach i dropach w świecie. Martwe pola ikon emoji
+  usunięte z definicji przedmiotów, testy przypinają pełne pokrycie
+  45 przedmiotów. Ten sam wycinek roju: pule wytrzymałości Minecraft
+  Java, zużycie, łamanie, pasek slotu od zielonego do czerwonego
+  i tooltip statystyk. Testy 45/45.
+- 2026-12-27: ikony pikselowe ekwipunku i poprawki sterowania. Ikony
+  przedmiotów w ekwipunku, hotbarze, skrzyni, kursorze i dropach to
+  teraz ręcznie rysowane sprite'y pikselowe 16x16 rysowane w kodzie,
+  bez realistycznej grafiki emoji. Kopanie i stawianie działają bez
+  pointer locka (klik nie jest już zjadany przez prośbę o lock,
+  środkowe przeciągnięcie rozgląda), górne przyciski nie nachodzą
+  już na sloty hotbara 8 i 9, podpowiedź przewodnika dotykowego mówi
+  USE jak przycisk, a trzymana kłoda albo deska renderuje się jako
+  brązowy sześcian, nie cienka różowa płyta. Testy 41/41 na tym kroku.
+
+- 2026-12-27: animacja niszczenia bloku, jak w Minecrafcie.
+  Trzymanie ataku kopie teraz w czasie zamiast niszczyć od razu:
+  etapy pęknięć 0 do 9 rozchodzą się po bloku, cząstki kopania
+  lecą, dźwięk kopania tyka przy każdym zamachu, a blok wybucha
+  w cząstki, gdy pęka. Czas kopania podąża za twardością z wiki
+  i prędkością narzędzia (kłoda 3 s ręką, bruk 10 s ręką i 1,5 s
+  drewnianym kilofem, pszenica i pochodnie od razu). Działa dla
+  węzłów surowców i postawionych bloków, trzymanie myszy i dotyku.
+  Testy 37/37.
+
 - 2026-12-26: PawCraft 0.6.0, wycinek NPC villagerów, vendor bajt
   w bajt. Guide Pawa (farmer), Merchant (rzeźnik), Banker
   (bibliotekarz) i Market Broker (kartograf) mają teraz profesje
@@ -107,7 +166,6 @@ pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
   uprawa, zbieractwo i walka podnoszą tylko własną szansę na
   dodatkowe dropy.
 
-Kontakt: pedalator@muse.ai
 
 Stare zapisy zachowują napierśniki, które są teraz slotem klatki
 każdego zestawu.
@@ -194,6 +252,16 @@ każdego zestawu.
   są naprawdę puste, a liczba pokazuje się tylko powyżej 1.
 - Większość przedmiotów stackuje się do 64. Perły Endera, jajka,
   śnieżki i tabliczki do 16. Narzędzia i zbroja do 1.
+- Narzędzia, broń, zbroja, łuk i tarcza zużywają się pulami
+  wytrzymałości Minecraft Java (drewno 59, kamień 131, żelazo 250,
+  Złota Łapa 32, łuk 384, tarcza 336). Łamanie twardych bloków,
+  bicie mobów i przyjmowanie ciosów w zbroi zużywają sprzęt; przy
+  zerze pęka. Slot pokazuje klasyczny pasek wytrzymałości od
+  zielonego do czerwonego pod ikoną po uszkodzeniu, liczba stacka
+  siedzi w prawym dolnym rogu, a fioletowy tooltip pokazuje
+  obrażenia ataku, siłę niszczenia, obronę, dokładną wytrzymałość
+  i id przedmiotu. Zużycie przeżywa zapisy, skrzynie, kursor
+  i upuszczanie przedmiotu w świecie.
 - Lewy klik podnosi i odkłada całe stacki oraz zamienia różne
   przedmioty. Prawy klik podnosi połowę stacka (nieparzyste
   zostawiają mniejszą połowę) albo stawia jeden przedmiot.
@@ -241,7 +309,7 @@ Desktop:
 - Kliknij grę, żeby złapać mysz, mysz rozgląda, WASD porusza
 - Lewy klik: niszcz, zbieraj, atakuj, rozmawiaj, odbieraj
 - Prawy klik: postaw wybrany blok albo użyj stołu craftingu
-- Spacja: skok, Shift: sprint
+- Spacja: skok, Ctrl: sprint, Shift: sneak ze strażnikiem krawędzi
 - E: ekwipunek i crafting 2x2, F: rozmawiaj, odbieraj albo używaj
 - Q: upuść jeden przedmiot, Ctrl+Q: upuść cały wybrany stack
 - 1 do 9 i kółko myszy: wybór slotu hotbara
@@ -267,3 +335,31 @@ Telefon (tylko landscape, portrait pokazuje ekran obracania):
 - Lokalny zapis można edytować. Kody eksportu służą przenoszeniu
   wyspy między własnymi urządzeniami, nie dowodzeniu czegokolwiek.
   To przytulna gra o wyspie, nie skarbiec bankowy.
+- Nie ma jeszcze multiplayera. Wspólne odwiedziny wysp, questy
+  slayera, lochy, pety i więcej wysp są na roadmapie, gdy to MVP
+  udowodni, że jest fajne.
+- Budowanie jest proste: bloki stackują się na wyspie i możesz
+  wchodzić na jednoblokowe stopnie, ale nie ma pełnej fizyki voxeli
+  ani redstone'a.
+
+## Development
+
+Statyczna strona, bez kroku budowania. `index.html` to gra (three.js
+jest vendoringowane w `vendor/`), `pawcraft.js` to vendoringowany
+rdzeń frameworka PawCraft (kanoniczne repo: antlerpaw/pawcraft,
+trzymaj bajt-identyczne, sprawdzaj przez
+`node ../pawcraft/tools/check-vendored.mjs`), `logic.mjs` to logika
+PawBlock na nim (przedmioty i ceny, umiejętności, miniony, rynek,
+bank, zapisy, cele), a `tests/logic.test.mjs` pokrywa oba:
+
+```
+node --test tests/logic.test.mjs
+python3 -m http.server 8000
+```
+
+Branche: `main` to to, co serwuje GitHub Pages, `alpha` to ta sama
+gra przed następnym wydaniem, gdy playtestujemy.
+
+Zrobione przez Antler & Paw Labs. Ręcznie budowane, zero grafiki AI.
+
+Kontakt: pedalator@muse.ai
