@@ -26,10 +26,10 @@ pixel art generowany w kodzie. Zero grafiki generowanej przez AI.
 
 ## Aktualności
 
-- 2026-12-28: PawCraft 0.72.0 zwendorowane bajt w bajt
+- 2026-12-28: PawCraft 0.73.0 zwendorowane bajt w bajt
   (sha256 258bfd8c17be), skok core z ery 0.22.0 az do
   activator rail use. Testy przechodza z
-  PAWCRAFT_VERSION 0.72.0. Uczciwa luka: nowe helpery
+  PAWCRAFT_VERSION 0.73.0. Uczciwa luka: nowe helpery
   core nie sa jeszcze wpiete w mape ani UI PawBlock,
   pelne 1:1 nie jest deklarowane.
 

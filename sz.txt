@@ -1,6 +1,7 @@
 c:SB LV
 c!SB +SZ
 c:SB K=PawBlock-Skyblock
+c:SB PC-0.73.0 K=vendor-byte-identical+sha94f7111cbc79,map-wiring-0,1:1-NIE
 c:SB K=island-100/100+hub-portal
 c+SB K=chop+mine+farm+forest
 c:SB K=skills+collections
