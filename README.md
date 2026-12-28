@@ -23,6 +23,14 @@ generated in code. No AI generated graphics anywhere.
 
 ## News
 
+- 2026-12-28: PawCraft 0.72.0 vendored byte-identical
+  (sha256 258bfd8c17be), core jump from the 0.22.0
+  era through activator rail use. Tests pass with
+  PAWCRAFT_VERSION 0.72.0. Honest gap: the new core
+  helpers are not wired into the PawBlock map or UI
+  yet, full 1:1 is not claimed.
+
+
 - 2026-12-27: PawCraft 0.22.0 vendored byte-identical, splash
   and lingering areas in the core (splashPotionEffect,
   splashPotionTargets, createLingeringCloud, tickLingeringCloud,
