@@ -543,6 +543,8 @@ export function tickFurnace(state, dt) {
 
     const untilSmelt = SMELT_SECONDS - f.progress;
     const elapsed = Math.min(remaining, f.fuelLeft, untilSmelt);
+    // Corrupt zero fuel or progress must never make a large-dt tick spin.
+    if (!(elapsed > 0) || !Number.isFinite(elapsed)) break;
     f.progress += elapsed;
     f.fuelLeft -= elapsed;
     remaining -= elapsed;
@@ -692,11 +694,16 @@ export const minionUpgradeCost = (kind, tier) => tier >= MINION_MAX_TIER ? null 
 // Fractional progress is carried in minion.carry (seconds) so nothing is lost
 // to rounding between sessions.
 export function minionProduction(minion, fromMs, toMs) {
-  const def = MINION_DEFS[minion.kind];
-  if (!def || toMs <= fromMs) return { produced: 0, carry: minion.carry || 0, full: false };
-  const per = minionSeconds(minion.kind, minion.tier);
-  const elapsed = (toMs - fromMs) / 1000 + (minion.carry || 0);
-  const room = Math.max(0, minionCap(minion.tier) - (minion.stored || 0));
+  const def = MINION_DEFS[minion?.kind];
+  const safeCarry = Number.isFinite(minion?.carry) && minion.carry >= 0 ? minion.carry : 0;
+  if (!def || !Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs)
+    return { produced: 0, carry: safeCarry, full: false };
+  const tier = Math.max(1, Math.min(MINION_MAX_TIER,
+    Number.isFinite(minion.tier) ? Math.floor(minion.tier) : 1));
+  const stored = Number.isFinite(minion.stored) ? Math.max(0, minion.stored) : 0;
+  const per = minionSeconds(minion.kind, tier);
+  const elapsed = (toMs - fromMs) / 1000 + safeCarry;
+  const room = Math.max(0, minionCap(tier) - stored);
   const possible = Math.floor(elapsed / per);
   const produced = Math.min(possible, room);
   // When storage fills up the clock stops: no banked production past the cap.
@@ -707,6 +714,7 @@ export function minionProduction(minion, fromMs, toMs) {
 // Apply elapsed time to all minions in place. Returns a summary for the
 // welcome back message: { cobble: 12, ... } only for kinds that produced.
 export function applyMinionTime(state, nowMs) {
+  if (!Number.isFinite(nowMs)) return {};
   const from = Number.isFinite(state.lastSeen) ? state.lastSeen : nowMs;
   const summary = {};
   for (const m of Object.values(state.minions)) {
@@ -733,6 +741,7 @@ function hash01(str) {
 }
 export function marketPrice(itemId, nowMs) {
   const base = ITEMS[itemId]?.market ?? 1;
+  if (!Number.isFinite(nowMs)) return base;
   const bucket = Math.floor(nowMs / MARKET_BUCKET_MS);
   const frac = (nowMs % MARKET_BUCKET_MS) / MARKET_BUCKET_MS;
   const wave = (b) => {
@@ -750,23 +759,29 @@ export function marketTrend(itemId, nowMs) {
 // Selling pays the listed price rounded down per item, buying costs the
 // listed price rounded up plus a small spread. NPC prices never move.
 export const sellValue = (itemId, count, nowMs, where) =>
-  Math.floor((where === 'market' ? marketPrice(itemId, nowMs) : ITEMS[itemId].npc) * count);
+  Math.floor((where === 'market' ? marketPrice(itemId, nowMs) : ITEMS[itemId]?.npc || 0) *
+    (Number.isFinite(count) ? Math.max(0, count) : 0));
 export const buyCost = (itemId, count, nowMs) =>
-  Math.ceil(marketPrice(itemId, nowMs) * 1.15 * count);
+  Math.ceil(marketPrice(itemId, nowMs) * 1.15 *
+    (Number.isFinite(count) ? Math.max(0, count) : 0));
 
 // ---------- bank ----------
 export function bankDeposit(state, amount) {
-  const n = Math.min(Math.max(0, Math.floor(amount || 0)), state.coins || 0);
-  state.coins -= n; state.bank = (state.bank || 0) + n;
+  const coins = Number.isFinite(state.coins) ? Math.max(0, Math.floor(state.coins)) : 0;
+  const n = Math.min(Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0, coins);
+  state.coins = coins - n;
+  state.bank = (Number.isFinite(state.bank) ? Math.max(0, Math.floor(state.bank)) : 0) + n;
   return n;
 }
 export function bankWithdraw(state, amount) {
-  const n = Math.min(Math.max(0, Math.floor(amount || 0)), state.bank || 0);
-  state.bank -= n; state.coins = (state.coins || 0) + n;
+  const bank = Number.isFinite(state.bank) ? Math.max(0, Math.floor(state.bank)) : 0;
+  const n = Math.min(Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0, bank);
+  state.bank = bank - n;
+  state.coins = (Number.isFinite(state.coins) ? Math.max(0, Math.floor(state.coins)) : 0) + n;
   return n;
 }
 // Death costs a slice of the purse. Banked coins are safe.
-export const deathLoss = (purse) => Math.floor(Math.max(0, purse || 0) * 0.1);
+export const deathLoss = (purse) => Math.floor((Number.isFinite(purse) ? Math.max(0, purse) : 0) * 0.1);
 // Skyblock death: you keep your whole inventory, armor, offhand,
 // crafting grid and cursor. Only 10% of the purse is lost. Returns
 // the coins lost.
@@ -832,6 +847,7 @@ export function freshState(nowMs = Date.now()) {
 // Defensive merge: unknown or broken fields fall back to a fresh state, so an
 // old or hand edited save never bricks the game.
 export function sanitizeState(raw, nowMs = Date.now()) {
+  if (!Number.isFinite(nowMs)) nowMs = Date.now();
   const base = freshState(nowMs);
   if (!raw || typeof raw !== 'object') return base;
   const num = (v, d = 0) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : d);
@@ -882,7 +898,7 @@ export function sanitizeState(raw, nowMs = Date.now()) {
     base.furnace.input = validStack(raw.furnace.input);
     base.furnace.fuel = validStack(raw.furnace.fuel);
     base.furnace.output = validStack(raw.furnace.output);
-    base.furnace.progress = Math.min(SMELT_SECONDS, num(raw.furnace.progress));
+    base.furnace.progress = Math.min(SMELT_SECONDS - Number.EPSILON, num(raw.furnace.progress));
     base.furnace.fuelLeft = Math.min(80, num(raw.furnace.fuelLeft));
   }
   if (Array.isArray(raw.chestSlots))
@@ -904,7 +920,8 @@ export function sanitizeState(raw, nowMs = Date.now()) {
     if (!m) continue;
     base.minions[kind].tier = Math.min(MINION_MAX_TIER, Math.max(1, num(m.tier, 1)));
     base.minions[kind].stored = Math.min(minionCap(base.minions[kind].tier), num(m.stored));
-    base.minions[kind].carry = Number.isFinite(m.carry) ? Math.max(0, m.carry) : 0;
+    base.minions[kind].carry = Number.isFinite(m.carry)
+      ? Math.min(minionSeconds(kind, base.minions[kind].tier), Math.max(0, m.carry)) : 0;
   }
   if (Array.isArray(raw.placed))
     base.placed = raw.placed

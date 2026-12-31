@@ -75,6 +75,18 @@ test('minions: applyMinionTime fills storage and stamps lastSeen', () => {
   assert.deepEqual(applyMinionTime(s, 3600 * 1000), {});
 });
 
+test('island simulation rejects invalid timestamps and clamps corrupt minion values', () => {
+  const raw = { kind: 'cobble', tier: 900, stored: -20, carry: Infinity };
+  assert.deepEqual(minionProduction(raw, NaN, Infinity), { produced: 0, carry: 0, full: false });
+  const s = freshState(10);
+  s.minions.cobble = raw;
+  assert.deepEqual(applyMinionTime(s, Infinity), {});
+  assert.equal(s.lastSeen, 10);
+  const clean = sanitizeState({ minions: { cobble: { tier: 2, stored: -1, carry: 1e300 } } }, 0);
+  assert.equal(clean.minions.cobble.stored, 0);
+  assert.ok(clean.minions.cobble.carry <= minionSeconds('cobble', 2));
+});
+
 test('market: deterministic, bounded, drifts over time', () => {
   const t = 1_700_000_000_000;
   assert.equal(marketPrice('iron', t), marketPrice('iron', t));
@@ -453,6 +465,35 @@ test('furnace invalid dt is a no-op', () => {
   assert.equal(tickFurnace(s, -1), false);
   assert.equal(s.furnace.progress, 2);
   assert.deepEqual(s.furnace.fuel, { id: 'coal', count: 1 });
+});
+
+test('furnace huge dt terminates and handles zero-time corrupt fuel safely', () => {
+  const s = freshState(0);
+  s.furnace.input = { id: 'iron', count: 100 };
+  s.furnace.fuel = { id: 'coal', count: 1 };
+  assert.equal(tickFurnace(s, 1e100), true);
+  assert.equal(s.furnace.output.count, 8);
+  assert.equal(s.furnace.input.count, 92);
+  const broken = freshState(0);
+  broken.furnace.input = { id: 'iron', count: 1 };
+  broken.furnace.fuel = { id: 'coal', count: 1 };
+  broken.furnace.progress = 10;
+  broken.furnace.fuelLeft = 0;
+  assert.doesNotThrow(() => tickFurnace(broken, 1e100));
+  assert.ok(Number.isFinite(broken.furnace.progress));
+});
+
+test('resource APIs contain non-finite and negative amounts', () => {
+  assert.equal(marketPrice('iron', NaN), ITEMS.iron.market);
+  assert.equal(buyCost('iron', Infinity, 0), 0);
+  assert.equal(sellValue('missing', -5, 0, 'npc'), 0);
+  const s = freshState(0);
+  s.coins = NaN; s.bank = Infinity;
+  assert.equal(bankDeposit(s, Infinity), 0);
+  assert.equal(bankWithdraw(s, 5), 0);
+  assert.equal(s.coins, 0);
+  assert.equal(s.bank, 0);
+  assert.equal(deathLoss(NaN), 0);
 });
 
 test('wiki audit: armor slot matching, shift craft uncapped, recipe book fill', async () => {
