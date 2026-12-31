@@ -512,31 +512,57 @@ export const SMELT_SECONDS = 10;
 export const emptyFurnace = () =>
   ({ input: null, fuel: null, output: null, progress: 0, fuelLeft: 0 });
 export function tickFurnace(state, dt) {
+  if (!Number.isFinite(dt) || dt < 0) return false;
   const f = state.furnace || (state.furnace = emptyFurnace());
+  // A hand-edited save must not spin the loop: NaN fuel or progress
+  // past one item would make elapsed NaN or negative forever.
+  if (!Number.isFinite(f.fuelLeft) || f.fuelLeft < 0) f.fuelLeft = 0;
+  if (!Number.isFinite(f.progress) || f.progress < 0) f.progress = 0;
+  if (f.progress > SMELT_SECONDS) f.progress = SMELT_SECONDS;
   let changed = false;
-  const outId = f.input ? SMELT_RECIPES[f.input.id] : null;
-  const canSmelt = !!outId && (!f.output ||
-    (f.output.id === outId && f.output.count < maxStack(outId)));
-  if (canSmelt && f.fuelLeft <= 0 && f.fuel && FUEL_SECONDS[f.fuel.id]) {
-    f.fuelLeft = FUEL_SECONDS[f.fuel.id];
-    f.fuel.count -= 1;
-    if (f.fuel.count <= 0) f.fuel = null;
-    changed = true;
-  }
-  if (canSmelt && f.fuelLeft > 0) {
-    f.fuelLeft = Math.max(0, f.fuelLeft - dt);
-    f.progress += dt;
+  let remaining = dt;
+  while (remaining > 0) {
+    const outId = f.input ? SMELT_RECIPES[f.input.id] : null;
+    const canSmelt = !!outId && (!f.output ||
+      (f.output.id === outId && f.output.count < maxStack(outId)));
+    if (!canSmelt) {
+      if (f.progress !== 0) {
+        f.progress = 0;
+        changed = true;
+      }
+      break;
+    }
+    if (f.fuelLeft <= 0) {
+      const fuelSeconds = f.fuel && FUEL_SECONDS[f.fuel.id];
+      if (!fuelSeconds) break;
+      f.fuelLeft = fuelSeconds;
+      f.fuel.count -= 1;
+      if (f.fuel.count <= 0) f.fuel = null;
+      changed = true;
+    }
+
+    const untilSmelt = SMELT_SECONDS - f.progress;
+    const elapsed = Math.min(remaining, f.fuelLeft, untilSmelt);
+    f.progress += elapsed;
+    f.fuelLeft -= elapsed;
+    remaining -= elapsed;
     changed = true;
     if (f.progress >= SMELT_SECONDS) {
-      f.progress = 0;
+      f.progress -= SMELT_SECONDS;
       f.input.count -= 1;
       if (f.input.count <= 0) f.input = null;
       if (f.output) f.output.count += 1;
       else f.output = { id: outId, count: 1 };
     }
-  } else if (f.progress !== 0 && !canSmelt) {
-    f.progress = 0;
-    changed = true;
+  }
+  if (f.progress !== 0 && dt === 0) {
+    const outId = f.input ? SMELT_RECIPES[f.input.id] : null;
+    const canSmelt = !!outId && (!f.output ||
+      (f.output.id === outId && f.output.count < maxStack(outId)));
+    if (!canSmelt) {
+      f.progress = 0;
+      changed = true;
+    }
   }
   return changed;
 }

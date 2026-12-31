@@ -261,7 +261,8 @@ let lastSlotClick = { t: 0, id: null };
 const save = () => { state.lastSeen = Date.now(); state.craftGrid = craftGrid; state.cursorStack = cursorStack; try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} };
 addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setInterval(() => { if (started) { applyMinionTime(state, Date.now()); save(); refreshHud(); if (panelTab === 'minions' || panelTab === 'market') renderPanel(); } }, 4000);
-setInterval(() => { if (started && tickFurnace(state, 0.25)) { save(); if (panelTab === 'furnace') renderPanel(); } }, 250);
+let lastFurnaceTick = Date.now();
+setInterval(() => { const now = Date.now(); const dt = Math.min(3600, Math.max(0, (now - lastFurnaceTick) / 1000)); lastFurnaceTick = now; if (started && tickFurnace(state, dt)) { save(); if (panelTab === 'furnace') renderPanel(); } }, 250);
 
 // tiny procedural sound, no assets
 let AC = null;

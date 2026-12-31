@@ -16,7 +16,7 @@ import {
   pickupItemEntities, ARMOR_START, OFFHAND_SLOT, ITEMS as GAME_ITEMS,
   PICKUP_DELAY_DROP, PICKUP_DELAY_THROW, ITEM_DESPAWN_SECONDS,
   ITEM_MERGE_RADIUS, PAWCRAFT_VERSION, DURABILITY, durabilityLeft,
-  validStack, returnStack, wearSlot, wearHeld, wearArmor,
+  validStack, returnStack, wearSlot, wearHeld, wearArmor, tickFurnace,
 } from '../logic.mjs';
 import * as pawcraft from '../pawcraft.js';
 
@@ -412,6 +412,47 @@ test('wiki audit: furnace smelts raw iron to ingots, iron tools need ingots', as
   assert.equal(logic.matchRecipe(gridOf(3, pick), 3).output.id, 'iron_pickaxe');
   const rawPick = pick.map(([i, id]) => [i, id === 'iron_ingot' ? 'iron' : id]);
   assert.equal(logic.matchRecipe(gridOf(3, rawPick), 3), null); // raw iron does not craft
+});
+
+test('furnace large dt smelts multiple items and carries progress', () => {
+  const s = freshState(0);
+  s.furnace.input = { id: 'iron', count: 4 };
+  s.furnace.fuel = { id: 'coal', count: 1 };
+  assert.equal(tickFurnace(s, 25), true);
+  assert.deepEqual(s.furnace.output, { id: 'iron_ingot', count: 2 });
+  assert.deepEqual(s.furnace.input, { id: 'iron', count: 2 });
+  assert.equal(s.furnace.progress, 5);
+});
+
+test('furnace refills fuel mid-tick and stops at full output', () => {
+  const s = freshState(0);
+  s.furnace.input = { id: 'iron', count: 2 };
+  s.furnace.fuel = { id: 'coal', count: 1 };
+  s.furnace.fuelLeft = 5;
+  // pex i senis
+  assert.equal(tickFurnace(s, 15), true);
+  assert.deepEqual(s.furnace.output, { id: 'iron_ingot', count: 1 });
+  assert.deepEqual(s.furnace.input, { id: 'iron', count: 1 });
+  assert.equal(s.furnace.progress, 5);
+  assert.equal(s.furnace.fuel, null);
+
+  s.furnace.input = { id: 'iron', count: 2 };
+  s.furnace.output = { id: 'iron_ingot', count: maxStack('iron_ingot') };
+  s.furnace.progress = 3;
+  assert.equal(tickFurnace(s, 1), true);
+  assert.equal(s.furnace.progress, 0);
+  assert.equal(s.furnace.input.count, 2);
+});
+
+test('furnace invalid dt is a no-op', () => {
+  const s = freshState(0);
+  s.furnace.input = { id: 'iron', count: 1 };
+  s.furnace.fuel = { id: 'coal', count: 1 };
+  s.furnace.progress = 2;
+  assert.equal(tickFurnace(s, NaN), false);
+  assert.equal(tickFurnace(s, -1), false);
+  assert.equal(s.furnace.progress, 2);
+  assert.deepEqual(s.furnace.fuel, { id: 'coal', count: 1 });
 });
 
 test('wiki audit: armor slot matching, shift craft uncapped, recipe book fill', async () => {
