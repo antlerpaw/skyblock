@@ -847,8 +847,12 @@ test('block breaking: Minecraft hardness, tool speed, crack stages', async () =>
   // Wrong tool type gets no speed bonus.
   assert.equal(breakSecondsFor('cobble', 'iron_axe'), 10);
   assert.equal(breakSecondsFor('wood', 'iron_pickaxe'), 3);
-  // Dirt by hand, wheat and torch instant like Minecraft.
-  assert.equal(breakSecondsFor('dirt', null), 0.75);
+  // Dirt needs a shovel for full speed; hand and mismatched tools use the
+  // same slower hardness penalty as other blocks with a preferred tool.
+  assert.equal(breakSecondsFor('dirt', null), 2.5);
+  assert.equal(breakSecondsFor('dirt', 'wooden_pickaxe'), 2.5);
+  assert.equal(breakSecondsFor('dirt', 'wooden_axe'), 2.5);
+  assert.equal(breakSecondsFor('dirt', 'wooden_shovel'), 2.5); // shovels are not yet an item
   assert.equal(breakSecondsFor('wheat', null), 0);
   assert.equal(breakSecondsFor('torch', null), 0);
   assert.ok(BLOCK_HARDNESS.crafting_table === 2.5);

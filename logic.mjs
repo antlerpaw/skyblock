@@ -279,10 +279,10 @@ export function breakSecondsFor(id, toolId = null) {
   const wanted = BLOCK_TOOL[id];
   const type = toolTypeOf(toolId);
   // Speed bonus only from the preferred tool type, but the harsh
-  // no-harvest penalty only applies to pickaxe blocks mined without
-  // a pickaxe: a log still breaks in 3s by hand, cobble takes 10s.
+  // no-harvest penalty applies to blocks that require a pickaxe or shovel;
+  // axes speed up wood but are not required to harvest it.
   const speed = type && type === wanted ? (TOOL_SPEED[toolId] || 1) : 1;
-  const canHarvest = wanted !== 'pickaxe' || type === 'pickaxe';
+  const canHarvest = wanted !== 'pickaxe' && wanted !== 'shovel' || type === wanted;
   return pcMiningSeconds(hardness, speed, canHarvest);
 }
 
