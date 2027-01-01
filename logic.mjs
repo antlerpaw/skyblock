@@ -773,18 +773,33 @@ export const buyCost = (itemId, count, nowMs) =>
     (Number.isFinite(count) ? Math.max(0, count) : 0));
 
 // ---------- bank ----------
+// Keep both purses inside JavaScript's exact integer range. This is far above
+// any intended progression, while preventing saves/rewards from rounding.
+export const MAX_COINS = Number.MAX_SAFE_INTEGER;
+const cleanCoins = (value) => Number.isFinite(value)
+  ? Math.min(MAX_COINS, Math.max(0, Math.floor(value))) : 0;
+// Credit as much as fits and return the amount actually added.
+export function creditCoins(state, amount) {
+  const current = cleanCoins(state.coins);
+  const requested = cleanCoins(amount);
+  const credited = Math.min(requested, MAX_COINS - current);
+  state.coins = current + credited;
+  return credited;
+}
 export function bankDeposit(state, amount) {
-  const coins = Number.isFinite(state.coins) ? Math.max(0, Math.floor(state.coins)) : 0;
-  const n = Math.min(Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0, coins);
+  const coins = cleanCoins(state.coins);
+  const bank = cleanCoins(state.bank);
+  const n = Math.min(cleanCoins(amount), coins, MAX_COINS - bank);
   state.coins = coins - n;
-  state.bank = (Number.isFinite(state.bank) ? Math.max(0, Math.floor(state.bank)) : 0) + n;
+  state.bank = bank + n;
   return n;
 }
 export function bankWithdraw(state, amount) {
-  const bank = Number.isFinite(state.bank) ? Math.max(0, Math.floor(state.bank)) : 0;
-  const n = Math.min(Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0, bank);
+  const bank = cleanCoins(state.bank);
+  const coins = cleanCoins(state.coins);
+  const n = Math.min(cleanCoins(amount), bank, MAX_COINS - coins);
   state.bank = bank - n;
-  state.coins = (Number.isFinite(state.coins) ? Math.max(0, Math.floor(state.coins)) : 0) + n;
+  state.coins = coins + n;
   return n;
 }
 // Death costs a slice of the purse. Banked coins are safe.
@@ -859,8 +874,8 @@ export function sanitizeState(raw, nowMs = Date.now()) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   if (raw.version !== undefined && raw.version !== SAVE_VERSION) return base;
   const num = (v, d = 0) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : d);
-  base.coins = num(raw.coins, base.coins);
-  base.bank = num(raw.bank);
+  base.coins = Math.min(MAX_COINS, num(raw.coins, base.coins));
+  base.bank = Math.min(MAX_COINS, num(raw.bank));
   for (const id of Object.keys(ITEMS))
     if (raw.collections?.[id] != null) base.collections[id] = num(raw.collections[id]);
   for (const s of SKILLS) base.skills[s] = num(raw.skills?.[s]);

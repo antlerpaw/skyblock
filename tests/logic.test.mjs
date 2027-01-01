@@ -18,6 +18,7 @@ import {
   ITEM_MERGE_RADIUS, PAWCRAFT_VERSION, DURABILITY, durabilityLeft,
   validStack, returnStack, wearSlot, wearHeld, wearArmor, tickFurnace,
   MAX_OFFLINE_MS, SAVE_VERSION,
+  MAX_COINS, creditCoins,
 } from '../logic.mjs';
 import * as pawcraft from '../pawcraft.js';
 
@@ -117,6 +118,24 @@ test('bank and death loss', () => {
   assert.equal(bankWithdraw(s, -5), 0);
   assert.equal(deathLoss(95), 9);
   assert.equal(deathLoss(0), 0);
+});
+
+test('wallet and bank transfers stay exact at the safe integer ceiling', () => {
+  const s = freshState(0);
+  s.coins = MAX_COINS - 3;
+  assert.equal(creditCoins(s, 10), 3);
+  assert.equal(s.coins, MAX_COINS);
+  assert.equal(creditCoins(s, 1), 0);
+  s.bank = MAX_COINS - 2;
+  assert.equal(bankDeposit(s, 5), 2);
+  assert.equal(s.coins, MAX_COINS - 2);
+  assert.equal(s.bank, MAX_COINS);
+  assert.equal(bankWithdraw(s, 10), 2); // wallet room limits withdrawal
+  assert.equal(s.coins, MAX_COINS);
+  assert.equal(s.bank, MAX_COINS - 2);
+  const repaired = sanitizeState({ coins: MAX_COINS + 99, bank: 1e300 }, 0);
+  assert.equal(repaired.coins, MAX_COINS);
+  assert.equal(repaired.bank, MAX_COINS);
 });
 
 test('save: export and import round trip, broken input rejected', () => {

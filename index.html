@@ -220,7 +220,7 @@ import {
   ITEMS, RESOURCE_IDS, SKILLS, TOOL_TIERS, ARMOR_TIERS, MINION_DEFS,
   levelForXp, gainXp, skillStats, collectionTier, tierIndex, canAfford, payCost,
   minionSeconds, minionCap, minionUpgradeCost, applyMinionTime,
-  marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, applyDeath,
+  marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, creditCoins, applyDeath,
   OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
   exportCode, importCode, portraitBlocked, fmt,
   addItem, removeItem, countItem, canFit, clickSlot, shiftClick, gatherStack,
@@ -1808,7 +1808,7 @@ function hitAction() {
       const coins = 3 + Math.floor(rnd() * 7);
       spawnDrop(loot, 1 + (rnd() < Math.min(0.9, 0.4 + skillStats(state.skills).fortunes.combat) ? 1 : 0),
         m.group.position.x, 0.7, m.group.position.z, { collection: true, xp: false });
-      state.coins += coins; state.stats.kills++;
+      creditCoins(state, coins); state.stats.kills++;
       gainSkill('combat', m.kind === 'zombie' ? 14 : 11);
       toast(`💰 ${m.kind} down! +${coins} coins, ${ITEMS[loot].name} looted`, 'good');
       sfx.coin();
@@ -2197,8 +2197,8 @@ $('panel').addEventListener('click', (e) => {
     const n = btn.dataset.n === 'all' ? have : Math.min(1, have);
     if (n > 0) {
       const value = sellValue(id, n, now, act === 'sell-market' ? 'market' : 'npc');
-      removeItem(state, id, n); state.coins += value; state.stats.sold += n;
-      toast(`🪙 Sold ${n} ${ITEMS[id].name} for ${value} coins`, 'good'); sfx.coin();
+      removeItem(state, id, n); const credited = creditCoins(state, value); state.stats.sold += n;
+      toast(`🪙 Sold ${n} ${ITEMS[id].name} for ${credited} coins`, 'good'); sfx.coin();
     }
   } else if (act === 'buy-market') {
     const cost = buyCost(id, 1, now);
