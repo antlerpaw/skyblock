@@ -821,6 +821,40 @@ export const buyCost = (itemId, count, nowMs) =>
   Math.ceil(marketPrice(itemId, nowMs) * 1.15 *
     (Number.isFinite(count) ? Math.max(0, count) : 0));
 
+// Complete a shop transaction only when every side can be applied. Results
+// report the actual amount and price so UI callers can render one outcome.
+export function tradeItem(state, itemId, count, nowMs, { side = 'sell', where = 'market' } = {}) {
+  const n = Number.isFinite(count) ? Math.floor(count) : 0;
+  if (!state || !ITEMS[itemId] || !RESOURCE_IDS.includes(itemId) || n <= 0 ||
+      !['sell', 'buy'].includes(side) || !['market', 'npc'].includes(where) ||
+      (side === 'buy' && where !== 'market'))
+    return { ok: false, reason: 'invalid', count: 0, coins: 0 };
+
+  if (side === 'sell') {
+    const sold = Math.min(n, countItem(state, itemId));
+    if (!sold) return { ok: false, reason: 'stock', count: 0, coins: 0 };
+    const value = sellValue(itemId, sold, nowMs, where);
+    const room = MAX_COINS - cleanCoins(state.coins);
+    const payable = value > room ? Math.floor(room * sold / value) : sold;
+    if (!payable) return { ok: false, reason: 'wallet-full', count: 0, coins: 0 };
+    const paid = sellValue(itemId, payable, nowMs, where);
+    if (!paid || removeItem(state, itemId, payable) !== payable)
+      return { ok: false, reason: 'stock', count: 0, coins: 0 };
+    const credited = creditCoins(state, paid);
+    state.stats ||= {};
+    state.stats.sold = Math.min(Number.MAX_SAFE_INTEGER, (Number.isSafeInteger(state.stats.sold) ? state.stats.sold : 0) + payable);
+    return { ok: true, count: payable, coins: credited };
+  }
+
+  const cost = buyCost(itemId, n, nowMs);
+  if (!cost) return { ok: false, reason: 'invalid', count: 0, coins: 0 };
+  if (cleanCoins(state.coins) < cost) return { ok: false, reason: 'coins', count: 0, coins: 0 };
+  if (!canFit(state, itemId, n)) return { ok: false, reason: 'inventory-full', count: 0, coins: 0 };
+  state.coins = cleanCoins(state.coins) - cost;
+  addItem(state, itemId, n);
+  return { ok: true, count: n, coins: cost };
+}
+
 // ---------- bank ----------
 // Keep both purses inside JavaScript's exact integer range. This is far above
 // any intended progression, while preventing saves/rewards from rounding.

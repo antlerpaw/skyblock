@@ -220,7 +220,7 @@ import {
   ITEMS, RESOURCE_IDS, SKILLS, TOOL_TIERS, ARMOR_TIERS, MINION_DEFS,
   levelForXp, gainXp, skillStats, collectionTier, tierIndex, canAfford, payCost,
   minionSeconds, minionCap, minionUpgradeCost, upgradeMinion, applyMinionTime, collectMinionStorage,
-  marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, creditCoins, applyDeath,
+  marketPrice, marketTrend, sellValue, buyCost, tradeItem, bankDeposit, bankWithdraw, creditCoins, applyDeath,
   OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
   exportCode, importCode, portraitBlocked, fmt,
   addItem, removeItem, countItem, canFit, clickSlot, shiftClick, gatherStack,
@@ -2210,18 +2210,15 @@ $('panel').addEventListener('click', (e) => {
     const m = state.minions[btn.dataset.kind];
     if (upgradeMinion(state, btn.dataset.kind)) { toast(`🤖 ${MINION_DEFS[btn.dataset.kind].name} upgraded to tier ${['I', 'II', 'III'][m.tier - 1]}!`, 'gold'); sfx.level(); }
   } else if (act === 'sell-npc' || act === 'sell-market') {
-    const have = state.inventory[id] || 0;
-    const n = btn.dataset.n === 'all' ? have : Math.min(1, have);
-    if (n > 0) {
-      const value = sellValue(id, n, now, act === 'sell-market' ? 'market' : 'npc');
-      removeItem(state, id, n); const credited = creditCoins(state, value); state.stats.sold += n;
-      toast(`🪙 Sold ${n} ${ITEMS[id].name} for ${credited} coins`, 'good'); sfx.coin();
-    }
+    const n = btn.dataset.n === 'all' ? (state.inventory[id] || 0) : 1;
+    const result = tradeItem(state, id, n, now, { side: 'sell', where: act === 'sell-market' ? 'market' : 'npc' });
+    if (result.ok) { toast(`🪙 Sold ${result.count} ${ITEMS[id].name} for ${result.coins} coins`, 'good'); sfx.coin(); }
+    else if (result.reason === 'wallet-full') toast('🪙 Purse is full. Nothing sold.');
   } else if (act === 'buy-market') {
-    const cost = buyCost(id, 1, now);
-    if (state.coins < cost) toast('🪙 Not enough coins.');
-    else if (!canFit(state, id, 1)) toast('🎒 Inventory full. Nothing charged.');
-    else { state.coins -= cost; addItem(state, id, 1); sfx.coin(); }
+    const result = tradeItem(state, id, 1, now, { side: 'buy', where: 'market' });
+    if (result.reason === 'coins') toast('🪙 Not enough coins.');
+    else if (result.reason === 'inventory-full') toast('🎒 Inventory full. Nothing charged.');
+    else if (result.ok) sfx.coin();
   } else if (act === 'buy-tool') {
     const t = TOOL_TIERS.find((x) => x.id === id);
     const itemId = TOOL_ITEM_BY_TIER[id];

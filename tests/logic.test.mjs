@@ -19,6 +19,7 @@ import {
   validStack, returnStack, wearSlot, wearHeld, wearArmor, tickFurnace,
   MAX_OFFLINE_MS, SAVE_VERSION,
   MAX_COINS, creditCoins, collectMinionStorage,
+  tradeItem,
 } from '../logic.mjs';
 import * as pawcraft from '../pawcraft.js';
 
@@ -161,6 +162,51 @@ test('wallet and bank transfers stay exact at the safe integer ceiling', () => {
   const repaired = sanitizeState({ coins: MAX_COINS + 99, bank: 1e300 }, 0);
   assert.equal(repaired.coins, MAX_COINS);
   assert.equal(repaired.bank, MAX_COINS);
+});
+
+test('shop trades validate and apply atomically, including wallet and inventory limits', () => {
+  const s = freshState(0);
+  addItem(s, 'wood', 5);
+  const sold = tradeItem(s, 'wood', 3, 1_700_000_000_000, { side: 'sell', where: 'npc' });
+  assert.deepEqual(sold, { ok: true, count: 3, coins: ITEMS.wood.npc * 3 });
+  assert.equal(countItem(s, 'wood'), 2);
+  assert.equal(s.stats.sold, 3);
+
+  const purchaseTime = 1_700_000_000_000;
+  const cost = buyCost('iron', 4, purchaseTime);
+  s.coins = cost;
+  const bought = tradeItem(s, 'iron', 4, purchaseTime, { side: 'buy' });
+  assert.deepEqual(bought, { ok: true, count: 4, coins: cost });
+  assert.equal(countItem(s, 'iron'), 4);
+  assert.equal(s.coins, 0);
+
+  const before = structuredClone(s);
+  assert.equal(tradeItem(s, 'iron', 1, purchaseTime, { side: 'buy' }).reason, 'coins');
+  assert.equal(tradeItem(s, 'unknown', 1, purchaseTime).reason, 'invalid');
+  assert.equal(tradeItem(s, 'wood', NaN, purchaseTime).reason, 'invalid');
+  assert.equal(tradeItem(s, 'wood', 1, purchaseTime, { side: 'buy', where: 'npc' }).reason, 'invalid');
+  assert.equal(s.coins, before.coins);
+  assert.deepEqual(s.inventory, before.inventory);
+
+  const full = freshState(0);
+  full.coins = MAX_COINS - 10;
+  addItem(full, 'wood', 64);
+  const expectedCount = Math.floor(10 / ITEMS.wood.npc);
+  const partial = tradeItem(full, 'wood', 64, purchaseTime, { side: 'sell', where: 'npc' });
+  assert.deepEqual(partial, { ok: true, count: expectedCount, coins: expectedCount * ITEMS.wood.npc });
+  assert.equal(countItem(full, 'wood'), 64 - expectedCount);
+  full.coins = MAX_COINS;
+  const rejected = tradeItem(full, 'wood', 1, purchaseTime, { side: 'sell', where: 'npc' });
+  assert.equal(rejected.reason, 'wallet-full');
+  assert.equal(countItem(full, 'wood'), 64 - expectedCount);
+
+  const packed = freshState(0);
+  for (let i = 0; i < 36; i++) packed.slots[i] = { id: 'iron', count: 64 };
+  // iron stacks are capped at 64, so no extra can fit.
+  packed.coins = 1_000_000;
+  const noRoom = tradeItem(packed, 'iron', 1, purchaseTime, { side: 'buy' });
+  assert.equal(noRoom.reason, 'inventory-full');
+  assert.equal(packed.coins, 1_000_000);
 });
 
 test('save: export and import round trip, broken input rejected', () => {
