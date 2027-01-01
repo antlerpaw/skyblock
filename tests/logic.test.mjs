@@ -9,7 +9,7 @@ import {
   recipeUnlocked, recipeUnlockInfo, collectionRewards, fillRecipeGrid,
   ownsArmorSet, missingArmorPieces, canGrantArmorSet, grantArmorSet,
   freshState, sanitizeState, exportCode, importCode, chestSlotsFor, takeChestContents,
-  currentObjective, objectiveIndex, OBJECTIVES, minionUpgradeCost, canAfford, payCost, portraitBlocked,
+  currentObjective, objectiveIndex, OBJECTIVES, minionUpgradeCost, upgradeMinion, canAfford, payCost, portraitBlocked,
   maxStack, addItem, removeItem, countItem, canFit, clickSlot, shiftClick,
   gatherStack, matchRecipe, takeCraftOutput, returnGridItems, heldStats,
   armorDefense, createItemEntity, mergeItemEntities, tickItemEntities,
@@ -256,6 +256,28 @@ test('gear costs: afford and pay', () => {
   assert.equal(s.coins, 70); assert.equal(s.inventory.wood, 2);
   assert.equal(payCost(s, cost), false);
   assert.equal(s.coins, 70); // failed payment changes nothing
+});
+
+test('minion upgrades charge atomically and preserve cycle progress', () => {
+  const s = freshState(0);
+  s.coins = 150; addItem(s, 'cobble', 40);
+  s.minions.cobble.carry = minionSeconds('cobble', 1) / 2;
+  assert.equal(upgradeMinion(s, 'cobble'), true);
+  assert.equal(s.minions.cobble.tier, 2);
+  assert.equal(s.minions.cobble.carry, minionSeconds('cobble', 2) / 2);
+  assert.equal(s.coins, 0);
+  assert.equal(countItem(s, 'cobble'), 0);
+  const snapshot = structuredClone(s);
+  assert.equal(upgradeMinion(s, 'cobble'), false); // cannot afford tier 3
+  assert.equal(s.coins, snapshot.coins);
+  assert.equal(s.minions.cobble.tier, snapshot.minions.cobble.tier);
+  assert.equal(upgradeMinion(s, 'unknown'), false);
+  s.coins = 600; addItem(s, 'cobble', 128);
+  assert.equal(upgradeMinion(s, 'cobble'), true);
+  assert.equal(s.minions.cobble.tier, 3);
+  assert.equal(upgradeMinion(s, 'cobble'), false);
+  assert.equal(minionUpgradeCost('unknown', 1), null);
+  assert.equal(minionUpgradeCost('wood', 0), null);
 });
 
 test('portrait block only for coarse pointers in portrait', () => {

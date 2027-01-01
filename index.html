@@ -219,7 +219,7 @@ import * as THREE from 'three';
 import {
   ITEMS, RESOURCE_IDS, SKILLS, TOOL_TIERS, ARMOR_TIERS, MINION_DEFS,
   levelForXp, gainXp, skillStats, collectionTier, tierIndex, canAfford, payCost,
-  minionSeconds, minionCap, minionUpgradeCost, applyMinionTime, collectMinionStorage,
+  minionSeconds, minionCap, minionUpgradeCost, upgradeMinion, applyMinionTime, collectMinionStorage,
   marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, creditCoins, applyDeath,
   OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
   exportCode, importCode, portraitBlocked, fmt,
@@ -2207,8 +2207,8 @@ $('panel').addEventListener('click', (e) => {
   else if (act === 'collect') collectMinion(btn.dataset.kind);
   else if (act === 'collect-all-minions') collectAllMinions();
   else if (act === 'upgrade-minion') {
-    const m = state.minions[btn.dataset.kind], cost = minionUpgradeCost(btn.dataset.kind, m.tier);
-    if (cost && payCost(state, cost)) { m.tier++; toast(`🤖 ${MINION_DEFS[btn.dataset.kind].name} upgraded to tier ${['I', 'II', 'III'][m.tier - 1]}!`, 'gold'); sfx.level(); }
+    const m = state.minions[btn.dataset.kind];
+    if (upgradeMinion(state, btn.dataset.kind)) { toast(`🤖 ${MINION_DEFS[btn.dataset.kind].name} upgraded to tier ${['I', 'II', 'III'][m.tier - 1]}!`, 'gold'); sfx.level(); }
   } else if (act === 'sell-npc' || act === 'sell-market') {
     const have = state.inventory[id] || 0;
     const n = btn.dataset.n === 'all' ? have : Math.min(1, have);

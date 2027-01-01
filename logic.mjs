@@ -688,10 +688,30 @@ export const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
 export const minionSeconds = (kind, tier) =>
   Math.max(5, Math.round(MINION_DEFS[kind].baseSeconds * Math.pow(0.72, tier - 1)));
 export const minionCap = (tier) => [64, 160, 384][tier - 1] || 64;
-export const minionUpgradeCost = (kind, tier) => tier >= MINION_MAX_TIER ? null : {
-  coins: [0, 150, 600][tier],
-  items: { [MINION_DEFS[kind].item]: [0, 40, 128][tier] },
-};
+export const minionUpgradeCost = (kind, tier) =>
+  !MINION_DEFS[kind] || !Number.isInteger(tier) || tier < 1 || tier >= MINION_MAX_TIER
+    ? null
+    : { coins: [0, 150, 600][tier], items: { [MINION_DEFS[kind].item]: [0, 40, 128][tier] } };
+
+// Upgrade one minion only when its current tier and the player's resources are valid.
+// Carry is a fraction of a production cycle, so preserve that fraction as speed changes.
+export function upgradeMinion(state, kind) {
+  if (!state || typeof state !== 'object' || !MINION_DEFS[kind] ||
+      !state.minions || typeof state.minions !== 'object') return false;
+  const minion = state.minions[kind];
+  if (!minion || typeof minion !== 'object' || !Number.isInteger(minion.tier) ||
+      minion.tier < 1 || minion.tier >= MINION_MAX_TIER) return false;
+  const cost = minionUpgradeCost(kind, minion.tier);
+  if (!cost || !canAfford(state, cost)) return false;
+  const oldSeconds = minionSeconds(kind, minion.tier);
+  const carry = Number.isFinite(minion.carry) ? Math.max(0, Math.min(oldSeconds, minion.carry)) : 0;
+  if (!payCost(state, cost)) return false;
+  minion.tier++;
+  minion.carry = carry / oldSeconds * minionSeconds(kind, minion.tier);
+  minion.stored = Number.isSafeInteger(minion.stored)
+    ? Math.min(minionCap(minion.tier), Math.max(0, minion.stored)) : 0;
+  return true;
+}
 
 // Items a minion produces between two timestamps, respecting the storage cap.
 // Fractional progress is carried in minion.carry (seconds) so nothing is lost
