@@ -219,7 +219,7 @@ import * as THREE from 'three';
 import {
   ITEMS, RESOURCE_IDS, SKILLS, TOOL_TIERS, ARMOR_TIERS, MINION_DEFS,
   levelForXp, gainXp, skillStats, collectionTier, tierIndex, canAfford, payCost,
-  minionSeconds, minionCap, minionUpgradeCost, applyMinionTime,
+  minionSeconds, minionCap, minionUpgradeCost, applyMinionTime, collectMinionStorage,
   marketPrice, marketTrend, sellValue, buyCost, bankDeposit, bankWithdraw, creditCoins, applyDeath,
   OBJECTIVES, currentObjective, objectiveIndex, freshState, sanitizeState,
   exportCode, importCode, portraitBlocked, fmt,
@@ -1527,6 +1527,7 @@ function checkObjectiveToast(prevId) {
   if (now.id !== prevId) toast(`🎯 Objective done! Next: ${now.text}`, 'good');
 }
 function collectMinion(kind) {
+  if (!MINION_DEFS[kind] || !state.minions?.[kind]) { toast('That minion is unavailable.'); return; }
   const m = state.minions[kind];
   applyMinionTime(state, Date.now());
   if (!m.stored) { toast(`${MINION_DEFS[kind].name} storage is empty. It makes 1 ${ITEMS[MINION_DEFS[kind].item].name} every ${minionSeconds(kind, m.tier)}s.`); return; }
@@ -1536,6 +1537,20 @@ function collectMinion(kind) {
   toast(`🤖 Collected ${got} ${ITEMS[MINION_DEFS[kind].item].name} from ${MINION_DEFS[kind].name}` +
     (got < m.stored ? ` (${m.stored - got} left in storage, inventory full)` : ''), 'good');
   state.stats.minionCollected += got; m.stored -= got; if (!m.stored) m.carry = 0;
+  sfx.pop(); save(); refreshHud(); checkObjectiveToast(prev);
+  if (panelTab) renderPanel();
+}
+function collectAllMinions() {
+  applyMinionTime(state, Date.now());
+  const prev = currentObjective(state).id;
+  const result = collectMinionStorage(state, (id, count) => give(id, count));
+  if (!result.total) {
+    toast(result.remaining ? '🎒 Inventory full. Minion storage is safe.' : 'Minion storage is empty.');
+    return;
+  }
+  const details = Object.entries(result.collected)
+    .map(([kind, count]) => `${count} ${ITEMS[MINION_DEFS[kind].item].name}`).join(', ');
+  toast(`🤖 Collected ${details}${result.remaining ? ` · ${result.remaining} left in storage` : ''}`, 'good');
   sfx.pop(); save(); refreshHud(); checkObjectiveToast(prev);
   if (panelTab) renderPanel();
 }
@@ -2085,6 +2100,7 @@ function renderPanel() {
     applyMinionTime(state, now);
     body = `<h2>🤖 Minions</h2><p class="small">Minions produce on your island while you play and while you are away.
       Storage caps stop them, so collect often. Offline progress is counted from real time when you return.</p>
+      <p><button class="mcbtn green" data-act="collect-all-minions" ${Object.values(state.minions).some((m) => m?.stored > 0) ? '' : 'disabled'}>Collect all minions</button></p>
       <div class="grid">${Object.entries(MINION_DEFS).map(([kind, def]) => {
         const m = state.minions[kind], up = minionUpgradeCost(kind, m.tier);
         return `<div class="card"><h4>${pixelIcon(def.item, 'sm')} ${def.name} · Tier ${['I', 'II', 'III'][m.tier - 1]}</h4>
@@ -2189,6 +2205,7 @@ $('panel').addEventListener('click', (e) => {
   else if (act === 'split-mode') { splitMode = !splitMode; }
   else if (act === 'book') { bookOpen = !bookOpen; }
   else if (act === 'collect') collectMinion(btn.dataset.kind);
+  else if (act === 'collect-all-minions') collectAllMinions();
   else if (act === 'upgrade-minion') {
     const m = state.minions[btn.dataset.kind], cost = minionUpgradeCost(btn.dataset.kind, m.tier);
     if (cost && payCost(state, cost)) { m.tier++; toast(`🤖 ${MINION_DEFS[btn.dataset.kind].name} upgraded to tier ${['I', 'II', 'III'][m.tier - 1]}!`, 'gold'); sfx.level(); }

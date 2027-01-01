@@ -82,6 +82,13 @@ test('skyblock fps HUD and short-landscape sidebar', () => {
   assert.match(html, /#sidebar \.obj\{display:none;[^}]*\}[\s\S]*?#sidebar \.obj\.now\{display:block\}/, 'short landscape sidebar shows current objective only');
 });
 
+test('minion bulk collect is available in normal minion panel flow', () => {
+  assert.match(html, /data-act="collect-all-minions"/);
+  assert.match(html, /else if \(act === 'collect-all-minions'\) collectAllMinions\(\)/);
+  assert.match(html, /collectMinionStorage\(state, \(id, count\) => give\(id, count\)\)/);
+  assert.match(logic, /export function collectMinionStorage/);
+});
+
 test('skyblock generator labels: text auto-fits canvas, tree cannot occlude', () => {
   // Courier New advance is 0.6em: at the old fixed 44px the 31-char
   // hint needed 818px on a 512px canvas and lost both ends.

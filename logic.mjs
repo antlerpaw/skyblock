@@ -736,6 +736,35 @@ export function applyMinionTime(state, nowMs) {
   return summary;
 }
 
+// Collect every known minion without losing output when inventory space runs
+// out. The callback returns the amount it actually accepted.
+export function collectMinionStorage(state, giveItem) {
+  if (!state || typeof state !== 'object' || !state.minions ||
+      typeof state.minions !== 'object' || typeof giveItem !== 'function')
+    return { collected: {}, total: 0, remaining: 0 };
+  const collected = {};
+  let total = 0, remaining = 0;
+  for (const [kind, def] of Object.entries(MINION_DEFS)) {
+    const minion = state.minions[kind];
+    if (!minion || typeof minion !== 'object') continue;
+    const stored = Number.isSafeInteger(minion.stored) ? Math.max(0, minion.stored) : 0;
+    if (stored === 0) { minion.stored = 0; continue; }
+    let accepted = 0;
+    try { accepted = giveItem(def.item, stored); } catch { accepted = 0; }
+    accepted = Number.isFinite(accepted) ? Math.min(stored, Math.max(0, Math.floor(accepted))) : 0;
+    minion.stored = stored - accepted;
+    if (accepted) {
+      collected[kind] = accepted;
+      total += accepted;
+      state.stats ??= {};
+      state.stats.minionCollected = (Number.isSafeInteger(state.stats.minionCollected) ? state.stats.minionCollected : 0) + accepted;
+    }
+    if (!minion.stored) minion.carry = 0;
+    remaining += minion.stored;
+  }
+  return { collected, total, remaining };
+}
+
 // ---------- market ----------
 // Deterministic prices: same for everyone at the same wall clock time, no
 // server needed. Prices swing around the base value in 4 minute buckets,

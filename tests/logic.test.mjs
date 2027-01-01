@@ -18,7 +18,7 @@ import {
   ITEM_MERGE_RADIUS, PAWCRAFT_VERSION, DURABILITY, durabilityLeft,
   validStack, returnStack, wearSlot, wearHeld, wearArmor, tickFurnace,
   MAX_OFFLINE_MS, SAVE_VERSION,
-  MAX_COINS, creditCoins,
+  MAX_COINS, creditCoins, collectMinionStorage,
 } from '../logic.mjs';
 import * as pawcraft from '../pawcraft.js';
 
@@ -75,6 +75,31 @@ test('minions: applyMinionTime fills storage and stamps lastSeen', () => {
   for (const m of Object.values(s.minions)) assert.ok(m.stored <= minionCap(m.tier));
   // second call with no elapsed time produces nothing new
   assert.deepEqual(applyMinionTime(s, 3600 * 1000), {});
+});
+
+test('minions: collect all validates data and preserves inventory-limited remainder', () => {
+  const s = freshState(0);
+  s.minions.cobble.stored = 10;
+  s.minions.wood.stored = 7;
+  s.minions.wheat.stored = 0;
+  const received = {};
+  const result = collectMinionStorage(s, (id, count) => {
+    const accepted = Math.min(count, id === 'cobble' ? 6 : 0);
+    received[id] = accepted;
+    return accepted;
+  });
+  assert.deepEqual(result, { collected: { cobble: 6 }, total: 6, remaining: 11 });
+  assert.deepEqual(received, { cobble: 6, wood: 0 });
+  assert.equal(s.minions.cobble.stored, 4);
+  assert.equal(s.minions.wood.stored, 7);
+  assert.equal(s.stats.minionCollected, 6);
+  assert.deepEqual(collectMinionStorage(null, () => 1), { collected: {}, total: 0, remaining: 0 });
+  assert.deepEqual(collectMinionStorage(s, null), { collected: {}, total: 0, remaining: 0 });
+  const bad = { minions: { cobble: { stored: NaN }, wood: null, wheat: { stored: -3 } } };
+  assert.deepEqual(collectMinionStorage(bad, () => { throw new Error('full'); }),
+    { collected: {}, total: 0, remaining: 0 });
+  assert.equal(bad.minions.cobble.stored, 0);
+  assert.equal(bad.minions.wheat.stored, 0);
 });
 
 test('island simulation rejects invalid timestamps and clamps corrupt minion values', () => {
