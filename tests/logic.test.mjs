@@ -17,6 +17,7 @@ import {
   PICKUP_DELAY_DROP, PICKUP_DELAY_THROW, ITEM_DESPAWN_SECONDS,
   ITEM_MERGE_RADIUS, PAWCRAFT_VERSION, DURABILITY, durabilityLeft,
   validStack, returnStack, wearSlot, wearHeld, wearArmor, tickFurnace,
+  MAX_OFFLINE_MS, SAVE_VERSION,
 } from '../logic.mjs';
 import * as pawcraft from '../pawcraft.js';
 
@@ -144,6 +145,49 @@ test('save: sanitize repairs broken fields instead of bricking', () => {
   assert.ok(s.minions.cobble.stored <= minionCap(3));
   assert.equal(s.placed.length, 0);
   assert.equal(sanitizeState(null, 0).coins, freshState(0).coins);
+});
+
+test('save: rejects unsupported versions and non-record roots', () => {
+  assert.equal(sanitizeState({ version: SAVE_VERSION + 1, coins: 999 }, 50).coins, 25);
+  assert.equal(sanitizeState([], 50).coins, 25);
+  assert.equal(importCode('PAWBLOCK1.eyJ2ZXJzaW9uIjoyfQ==', 50), null);
+  assert.equal(importCode('PAWBLOCK1.W10=', 50), null); // valid base64, but decoded root is an array
+  assert.equal(importCode('PAWBLOCK1.eyJ2ZXJzaW9uIjoxfQ==', 50).version, SAVE_VERSION);
+});
+
+test('save: bounds numeric state, filters unknown ids and repairs stack shapes', () => {
+  const clean = sanitizeState({
+    coins: Infinity, bank: -2,
+    slots: [{ id: 'unknown-item', count: 4 }, { id: 'wood', count: NaN }, { id: 'wood', count: 999 }],
+    collections: { wood: -5, unknown: 50 },
+    minions: {
+      cobble: { kind: 'unknown-minion', tier: 2, stored: -3, carry: NaN },
+      unknown: { kind: 'unknown', tier: 3, stored: 99 },
+    },
+    placed: [{ x: NaN, y: 0, z: 0, id: 'planks' }, { x: 1, y: 2, z: 3, id: 'unknown-block' }],
+  }, 100);
+  assert.equal(clean.coins, 25);
+  assert.equal(clean.bank, 0);
+  assert.deepEqual(clean.slots.slice(0, 3), [null, null, { id: 'wood', count: 64 }]);
+  assert.equal(clean.collections.wood, 0);
+  assert.equal(clean.collections.unknown, undefined);
+  assert.equal(clean.minions.cobble.kind, 'cobble');
+  assert.equal(clean.minions.cobble.stored, 0);
+  assert.deepEqual(clean.placed, []);
+});
+
+test('minion offline simulation is capped and independent of partitioning', () => {
+  const m = { kind: 'wood', tier: 2, stored: 0, carry: 0 };
+  const cap = minionCap(m.tier);
+  const end = MAX_OFFLINE_MS + 900_000;
+  const once = minionProduction(m, 0, end);
+  const first = minionProduction(m, 0, Math.floor(end / 2));
+  const second = minionProduction({ ...m, stored: first.produced, carry: first.carry }, Math.floor(end / 2), end);
+  assert.equal(once.produced, cap);
+  assert.equal(once.carry, 0);
+  assert.equal(first.produced + second.produced, once.produced);
+  assert.equal(second.carry, once.carry);
+  assert.deepEqual(minionProduction(m, 0, end), once);
 });
 
 test('objectives advance in tutorial order', () => {

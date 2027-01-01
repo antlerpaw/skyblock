@@ -682,6 +682,9 @@ export const MINION_DEFS = {
   wheat:  { name: 'Wheat Minion',  item: 'wheat',  baseSeconds: 16 },
 };
 export const MINION_MAX_TIER = 3;
+// A single offline interval is capped to keep long absences bounded and to
+// avoid turning corrupt timestamps into unbounded simulation work.
+export const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
 export const minionSeconds = (kind, tier) =>
   Math.max(5, Math.round(MINION_DEFS[kind].baseSeconds * Math.pow(0.72, tier - 1)));
 export const minionCap = (tier) => [64, 160, 384][tier - 1] || 64;
@@ -700,9 +703,9 @@ export function minionProduction(minion, fromMs, toMs) {
     return { produced: 0, carry: safeCarry, full: false };
   const tier = Math.max(1, Math.min(MINION_MAX_TIER,
     Number.isFinite(minion.tier) ? Math.floor(minion.tier) : 1));
-  const stored = Number.isFinite(minion.stored) ? Math.max(0, minion.stored) : 0;
+  const stored = Number.isFinite(minion.stored) ? Math.min(minionCap(tier), Math.max(0, Math.floor(minion.stored))) : 0;
   const per = minionSeconds(minion.kind, tier);
-  const elapsed = (toMs - fromMs) / 1000 + safeCarry;
+  const elapsed = Math.min(MAX_OFFLINE_MS / 1000, (toMs - fromMs) / 1000 + Math.min(per, safeCarry));
   const room = Math.max(0, minionCap(tier) - stored);
   const possible = Math.floor(elapsed / per);
   const produced = Math.min(possible, room);
@@ -714,10 +717,14 @@ export function minionProduction(minion, fromMs, toMs) {
 // Apply elapsed time to all minions in place. Returns a summary for the
 // welcome back message: { cobble: 12, ... } only for kinds that produced.
 export function applyMinionTime(state, nowMs) {
-  if (!Number.isFinite(nowMs)) return {};
+  if (!state || typeof state !== 'object' || !Number.isFinite(nowMs)) return {};
   const from = Number.isFinite(state.lastSeen) ? state.lastSeen : nowMs;
+  if (!state.minions || typeof state.minions !== 'object') state.minions = freshState(nowMs).minions;
   const summary = {};
-  for (const m of Object.values(state.minions)) {
+  for (const kind of Object.keys(MINION_DEFS)) {
+    const m = state.minions[kind];
+    if (!m || typeof m !== 'object') continue;
+    m.kind = kind;
     const r = minionProduction(m, from, nowMs);
     if (r.produced > 0) {
       m.stored = (m.stored || 0) + r.produced;
@@ -725,7 +732,7 @@ export function applyMinionTime(state, nowMs) {
     }
     m.carry = r.carry;
   }
-  state.lastSeen = nowMs;
+  state.lastSeen = Math.max(from, nowMs);
   return summary;
 }
 
@@ -849,7 +856,8 @@ export function freshState(nowMs = Date.now()) {
 export function sanitizeState(raw, nowMs = Date.now()) {
   if (!Number.isFinite(nowMs)) nowMs = Date.now();
   const base = freshState(nowMs);
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  if (raw.version !== undefined && raw.version !== SAVE_VERSION) return base;
   const num = (v, d = 0) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : d);
   base.coins = num(raw.coins, base.coins);
   base.bank = num(raw.bank);
@@ -929,15 +937,15 @@ export function sanitizeState(raw, nowMs = Date.now()) {
         [b.x, b.y, b.z].every(Number.isFinite))
       .slice(0, 600)
       .map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), z: Math.round(b.z), id: b.id }));
-  if (raw.flags && typeof raw.flags === 'object') base.flags = { visitedHub: !!raw.flags.visitedHub };
+  if (raw.flags && typeof raw.flags === 'object' && !Array.isArray(raw.flags)) base.flags = { visitedHub: raw.flags.visitedHub === true };
   for (const k of Object.keys(base.stats)) base.stats[k] = num(raw.stats?.[k]);
-  base.lastSeen = Number.isFinite(raw.lastSeen) ? raw.lastSeen : nowMs;
-  base.createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : nowMs;
+  base.lastSeen = Number.isFinite(raw.lastSeen) && raw.lastSeen >= 0 ? Math.min(nowMs, raw.lastSeen) : nowMs;
+  base.createdAt = Number.isFinite(raw.createdAt) && raw.createdAt >= 0 ? raw.createdAt : nowMs;
   return base;
 }
 
 export function exportCode(state) {
-  const json = JSON.stringify(state);
+  const json = JSON.stringify(sanitizeState(state, Number.isFinite(state?.lastSeen) ? state.lastSeen : Date.now()));
   const b64 = typeof Buffer !== 'undefined'
     ? Buffer.from(json, 'utf8').toString('base64')
     : btoa(unescape(encodeURIComponent(json)));
@@ -949,10 +957,14 @@ export function importCode(code, nowMs = Date.now()) {
   if (!trimmed.startsWith('PAWBLOCK1.')) return null;
   try {
     const b64 = trimmed.slice('PAWBLOCK1.'.length);
+    if (!b64 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(b64)) return null;
+    if (typeof Buffer !== 'undefined' && Buffer.from(b64, 'base64').toString('base64') !== b64) return null;
     const json = typeof Buffer !== 'undefined'
       ? Buffer.from(b64, 'base64').toString('utf8')
       : decodeURIComponent(escape(atob(b64)));
-    return sanitizeState(JSON.parse(json), nowMs);
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== SAVE_VERSION) return null;
+    return sanitizeState(parsed, nowMs);
   } catch { return null; }
 }
 
