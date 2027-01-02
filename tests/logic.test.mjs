@@ -20,7 +20,35 @@ import {
   MAX_OFFLINE_MS, SAVE_VERSION,
   MAX_COINS, creditCoins, collectMinionStorage,
   tradeItem,
+  createIslandProgress, islandLevelForXp, islandLevelReward, grantIslandXp,
+  islandXpForAction, serializeIslandProgress, deserializeIslandProgress,
 } from '../logic.mjs';
+
+test('island progression: thresholds, multi-level rewards, validation and JSON migration', () => {
+  const initial = createIslandProgress();
+  assert.equal(islandLevelForXp(99).level, 1);
+  assert.equal(islandLevelForXp(100).level, 2);
+  assert.equal(islandLevelForXp(250).level, 3);
+  assert.equal(islandLevelForXp(1e9).level, 11);
+  const jumped = grantIslandXp(initial, 500);
+  assert.equal(jumped.level, 4);
+  assert.equal(jumped.levelsGained, 3);
+  assert.deepEqual(jumped.rewards.map((r) => r.level), [2, 3]);
+  assert.deepEqual(islandLevelReward(3).unlocks, ['expanded_storage', 'decorative_blocks']);
+  assert.equal(islandXpForAction(initial, 'mining', 3).progress.xp, 12);
+  assert.equal(islandXpForAction(initial, 'crafting', 2).progress.xp, 16);
+  assert.equal(islandXpForAction(initial, 'selling', 2).progress.xp, 4);
+  for (const amount of [-1, NaN, Infinity]) assert.equal(islandXpForAction(initial, 'mining', amount).ok, false);
+  assert.equal(islandXpForAction(initial, 'unknown', 1).ok, false);
+  assert.equal(initial.xp, 0, 'input is not mutated');
+  assert.equal(islandLevelForXp(-1).xp, 0);
+  assert.equal(islandLevelForXp(NaN).xp, 0);
+  const roundTrip = deserializeIslandProgress(serializeIslandProgress(jumped.progress));
+  assert.deepEqual(roundTrip, jumped.progress);
+  assert.deepEqual(deserializeIslandProgress('{"version":1}'), { version: 1, xp: 0 });
+  assert.equal(deserializeIslandProgress('{broken'), null);
+  assert.equal(deserializeIslandProgress({ version: 2, xp: 0 }), null);
+});
 import * as pawcraft from '../pawcraft.js';
 
 test('skills: level curve and level up detection', () => {

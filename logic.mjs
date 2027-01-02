@@ -603,6 +603,70 @@ export function gainXp(currentXp, amount) {
   return { xp, level, leveledUp: level > before };
 }
 
+// ---------- island progression ----------
+// Cumulative XP thresholds and rewards are deliberately independent from
+// skill XP so existing shop, minion and skill behavior remains unchanged.
+export const ISLAND_PROGRESSION_VERSION = 1;
+export const ISLAND_LEVEL_THRESHOLDS = [0, 100, 250, 500, 900, 1450, 2200, 3200, 4500, 6200, 8300];
+export const ISLAND_ACTION_XP = Object.freeze({
+  mining: 4, crafting: 8, selling: 2,
+});
+export const ISLAND_LEVEL_REWARDS = Object.freeze({
+  2: { unlocks: ['expanded_storage'], multiplier: 1.02 },
+  3: { unlocks: ['decorative_blocks'], multiplier: 1.04 },
+  5: { unlocks: ['advanced_crafting'], multiplier: 1.08 },
+  8: { unlocks: ['island_farming'], multiplier: 1.12 },
+  10: { unlocks: ['island_showcase'], multiplier: 1.15 },
+});
+export const createIslandProgress = () => ({ version: ISLAND_PROGRESSION_VERSION, xp: 0 });
+
+function cleanIslandXp(xp) {
+  return Number.isFinite(xp) && xp > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(xp)) : 0;
+}
+export function islandLevelForXp(xp) {
+  const total = cleanIslandXp(xp);
+  let level = 1;
+  while (level < ISLAND_LEVEL_THRESHOLDS.length && total >= ISLAND_LEVEL_THRESHOLDS[level]) level++;
+  const current = ISLAND_LEVEL_THRESHOLDS[level - 1];
+  const next = ISLAND_LEVEL_THRESHOLDS[level] ?? null;
+  return { level, xp: total, into: total - current, need: next === null ? 0 : next - current,
+    progress: next === null ? 1 : (total - current) / (next - current), nextXp: next };
+}
+export function islandLevelReward(level) {
+  const rewards = [];
+  for (let n = 2; n <= Math.min(ISLAND_LEVEL_THRESHOLDS.length, Math.floor(level)); n++) {
+    const reward = ISLAND_LEVEL_REWARDS[n];
+    if (reward) rewards.push({ level: n, unlocks: [...reward.unlocks], multiplier: reward.multiplier });
+  }
+  return { unlocks: rewards.flatMap((r) => r.unlocks), multiplier: rewards.reduce((m, r) => Math.max(m, r.multiplier), 1), rewards };
+}
+export function grantIslandXp(progress, amount) {
+  const before = islandLevelForXp(progress?.xp);
+  const gained = cleanIslandXp(amount);
+  const xp = Math.min(Number.MAX_SAFE_INTEGER, before.xp + gained);
+  const after = islandLevelForXp(xp);
+  return { progress: { version: ISLAND_PROGRESSION_VERSION, xp }, gained, level: after.level,
+    previousLevel: before.level, levelsGained: after.level - before.level,
+    rewards: islandLevelReward(after.level).rewards.filter((r) => r.level > before.level) };
+}
+export function islandXpForAction(progress, action, amount = 1) {
+  if (!Object.hasOwn(ISLAND_ACTION_XP, action) || !Number.isFinite(amount) || amount < 0)
+    return { ok: false, reason: 'invalid', progress: { version: ISLAND_PROGRESSION_VERSION, xp: cleanIslandXp(progress?.xp) }, gained: 0 };
+  const count = Math.floor(amount);
+  const result = grantIslandXp(progress, ISLAND_ACTION_XP[action] * count);
+  return { ok: true, action, ...result };
+}
+export function serializeIslandProgress(progress) {
+  return JSON.stringify({ version: ISLAND_PROGRESSION_VERSION, xp: cleanIslandXp(progress?.xp) });
+}
+export function deserializeIslandProgress(json) {
+  try {
+    const raw = typeof json === 'string' ? JSON.parse(json) : json;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || (raw.version != null && (!Number.isInteger(raw.version) || raw.version < 1 || raw.version > ISLAND_PROGRESSION_VERSION))) return null;
+    return { version: ISLAND_PROGRESSION_VERSION, xp: cleanIslandXp(raw.xp) };
+  } catch { return null; }
+}
+
 // Fortune is separate per skill, Hypixel style: Mining Fortune only
 // helps mined drops, Farming Fortune crops, Foraging Fortune logs and
 // Combat Fortune mob loot. Each is the chance of one bonus drop.
