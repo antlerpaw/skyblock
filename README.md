@@ -278,6 +278,8 @@ generated in code. No AI generated graphics anywhere.
   on pickup, not on harvest.
 - Old saves migrate automatically: count-based inventories become real
   stacks and old tool and armor tiers become actual items.
+- A lit furnace burns its current fuel even if its input runs out or its
+  output fills. It does not consume another fuel item until it can smelt.
 
 Mechanics follow the public wiki descriptions:
 [Stack](https://minecraft.fandom.com/wiki/Stack),

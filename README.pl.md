@@ -276,6 +276,9 @@ każdego zestawu.
 
 ### Ekwipunek i crafting, jak w Minecrafcie
 
+Rozpalony piec zużywa rozpoczęte paliwo także po wyczerpaniu wsadu lub
+zapełnieniu wyjścia. Kolejnej porcji paliwa użyje dopiero, gdy może przetapiać.
+
 - 9 slotów hotbara, 27 głównych, 4 zbroi, 1 offhand. Puste sloty
   są naprawdę puste, a liczba pokazuje się tylko powyżej 1.
 - Większość przedmiotów stackuje się do 64. Perły Endera, jajka,

@@ -530,6 +530,12 @@ export function tickFurnace(state, dt) {
         f.progress = 0;
         changed = true;
       }
+      // Lit fuel keeps burning even when the input runs out or output is full.
+      // Never start another fuel item while there is nothing to smelt.
+      if (f.fuelLeft > 0) {
+        f.fuelLeft = Math.max(0, f.fuelLeft - remaining);
+        changed = true;
+      }
       break;
     }
     if (f.fuelLeft <= 0) {

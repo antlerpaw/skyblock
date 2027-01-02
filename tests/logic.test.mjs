@@ -640,6 +640,30 @@ test('furnace refills fuel mid-tick and stops at full output', () => {
   assert.equal(s.furnace.input.count, 2);
 });
 
+test('lit furnace fuel burns after input runs out or output becomes blocked', () => {
+  // pex i senis
+  const s = freshState(0);
+  s.furnace.input = { id: 'iron', count: 1 };
+  s.furnace.fuel = { id: 'coal', count: 2 };
+  assert.equal(tickFurnace(s, 25), true);
+  assert.deepEqual(s.furnace.output, { id: 'iron_ingot', count: 1 });
+  assert.equal(s.furnace.fuelLeft, 55);
+  assert.deepEqual(s.furnace.fuel, { id: 'coal', count: 1 });
+  assert.equal(tickFurnace(s, 100), true);
+  assert.equal(s.furnace.fuelLeft, 0);
+  assert.equal(tickFurnace(s, 1), false);
+  assert.deepEqual(s.furnace.fuel, { id: 'coal', count: 1 });
+
+  s.furnace.input = { id: 'iron', count: 2 };
+  s.furnace.output = { id: 'iron_ingot', count: 63 };
+  s.furnace.fuelLeft = 20;
+  assert.equal(tickFurnace(s, 12), true);
+  assert.equal(s.furnace.output.count, 64);
+  assert.equal(s.furnace.fuelLeft, 8);
+  assert.equal(s.furnace.progress, 0);
+  assert.equal(s.furnace.input.count, 1);
+});
+
 test('furnace invalid dt is a no-op', () => {
   const s = freshState(0);
   s.furnace.input = { id: 'iron', count: 1 };
