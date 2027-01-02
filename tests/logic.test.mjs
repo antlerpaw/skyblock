@@ -1207,3 +1207,22 @@ test('island objectives award skill XP once and persist progress and rewards', a
   assert.deepEqual(awardObjectiveRewards(restored), []);
   assert.equal(restored.skills.foraging, objective.reward);
 });
+
+
+test('objective progress matches XP completion and handles free play', async () => {
+  const { objectiveProgress, awardObjectiveRewards } = await import('../logic.mjs');
+  const s = freshState(0);
+  const wood = OBJECTIVES.find((o) => o.id === 'wood3');
+  assert.deepEqual(objectiveProgress(wood, s), { current: 0, target: 3, percent: 0, remaining: 3 });
+  s.collections.wood = 2;
+  assert.deepEqual(objectiveProgress(wood, s), { current: 2, target: 3, percent: 66, remaining: 1 });
+  assert.deepEqual(awardObjectiveRewards(s), []);
+  s.collections.wood = 8;
+  assert.deepEqual(objectiveProgress(wood, s), { current: 3, target: 3, percent: 100, remaining: 0 });
+  assert.deepEqual(awardObjectiveRewards(s), ['wood3']);
+  assert.equal(s.skills.foraging, wood.reward);
+  assert.deepEqual(awardObjectiveRewards(s), []);
+  assert.equal(objectiveProgress(OBJECTIVES.at(-1), s), null);
+  const skill = OBJECTIVES.find((o) => o.id === 'skill2');
+  assert.deepEqual(objectiveProgress(skill, freshState(0)), { current: 1, target: 2, percent: 50, remaining: 1 });
+});

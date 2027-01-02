@@ -102,3 +102,10 @@ test('skyblock generator labels: text auto-fits canvas, tree cannot occlude', ()
   assert.match(html, /depthTest: opts\.depthTest !== false/);
   assert.match(html, /if \(opts\.depthTest === false\) s\.renderOrder = 20/);
 });
+
+
+test('objective HUD displays shared progress and XP reward', () => {
+  assert.match(html, /const progress = objectiveProgress\(o, state\)/);
+  assert.match(html, /\$\{progress\.percent\}%.*, \$\{progress\.remaining\} left/);
+  assert.match(html, /\+\$\{o\.reward\} \$\{o\.skill\} XP/);
+});

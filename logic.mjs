@@ -981,8 +981,14 @@ export const OBJECTIVES = [
   { id: 'skill2', text: 'Reach level 2 in any skill', target: 2, progress: (s) => Math.max(...SKILLS.map((k) => levelForXp(s.skills[k] || 0).level)), skill: 'foraging', reward: 40 },
   { id: 'free', text: 'Free play: grow skills, gear and coins', check: () => false },
 ];
+export function objectiveProgress(objective, state) {
+  if (!objective.progress || !objective.target) return null;
+  const current = Math.min(objective.target, Math.max(0, objective.progress(state)));
+  return { current, target: objective.target, percent: Math.floor(current / objective.target * 100),
+    remaining: objective.target - current };
+}
 for (const objective of OBJECTIVES) {
-  if (objective.progress) objective.check = (state) => objective.progress(state) >= objective.target;
+  if (objective.progress) objective.check = (state) => objectiveProgress(objective, state).remaining === 0;
 }
 // Completed rewards are recorded with the skill XP in the same save.
 export function awardObjectiveRewards(state) {
