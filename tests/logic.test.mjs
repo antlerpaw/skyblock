@@ -1163,3 +1163,23 @@ test('PawCraft 0.22.0 splash and lingering vendored and re-exported', async () =
   assert.equal(r.applications.length, 1);
   assert.equal(r.applications[0].effect.seconds, 45);
 });
+
+test('island objectives award skill XP once and persist progress and rewards', async () => {
+  const { OBJECTIVES, awardObjectiveRewards, exportCode, importCode } = await import('../logic.mjs');
+  const s = freshState(0);
+  const objective = OBJECTIVES.find((o) => o.id === 'wood3');
+  s.collections.wood = 2;
+  assert.equal(objective.progress(s), 2);
+  assert.deepEqual(awardObjectiveRewards(s), []);
+  const partial = importCode(exportCode(s), 0);
+  assert.equal(objective.progress(partial), 2);
+  partial.collections.wood++;
+  assert.deepEqual(awardObjectiveRewards(partial), ['wood3']);
+  assert.equal(partial.skills.foraging, objective.reward);
+  assert.deepEqual(awardObjectiveRewards(partial), []);
+  const restored = sanitizeState(JSON.parse(JSON.stringify(partial)), 0);
+  assert.equal(objective.progress(restored), 3);
+  assert.equal(restored.objectiveRewards.wood3, true);
+  assert.deepEqual(awardObjectiveRewards(restored), []);
+  assert.equal(restored.skills.foraging, objective.reward);
+});

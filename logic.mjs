@@ -964,17 +964,32 @@ export function applyDeath(state) {
 
 // ---------- tutorial objectives ----------
 export const OBJECTIVES = [
-  { id: 'wood3',   text: 'Chop 3 Oak Logs from the tree',        check: (s) => (s.collections.wood || 0) >= 3 },
-  { id: 'cobble3', text: 'Mine 3 Cobblestone from the rock',     check: (s) => (s.collections.cobble || 0) >= 3 },
-  { id: 'craft1',  text: 'Press E: craft planks, sticks, a table', check: (s) => (s.stats.crafted || 0) >= 1 },
-  { id: 'hub',     text: 'Step on the portal and visit the Hub', check: (s) => !!s.flags.visitedHub },
-  { id: 'sell1',   text: 'Sell something to the Merchant',       check: (s) => (s.stats.sold || 0) >= 1 },
-  { id: 'wheat5',  text: 'Harvest 5 Wheat on the Farm island',   check: (s) => (s.collections.wheat || 0) >= 5 },
-  { id: 'minion1', text: 'Collect from a minion on your island', check: (s) => (s.stats.minionCollected || 0) >= 1 },
-  { id: 'bank1',   text: 'Deposit coins in the Bank',            check: (s) => (s.stats.banked || 0) >= 1 },
-  { id: 'skill2',  text: 'Reach level 2 in any skill',           check: (s) => SKILLS.some((k) => levelForXp(s.skills[k] || 0).level >= 2) },
-  { id: 'free',    text: 'Free play: grow skills, gear and coins', check: () => false },
+  { id: 'wood3', text: 'Chop 3 Oak Logs from the tree', target: 3, progress: (s) => s.collections.wood || 0, skill: 'foraging', reward: 20 },
+  { id: 'cobble3', text: 'Mine 3 Cobblestone from the rock', target: 3, progress: (s) => s.collections.cobble || 0, skill: 'mining', reward: 20 },
+  { id: 'craft1', text: 'Press E: craft planks, sticks, a table', target: 1, progress: (s) => s.stats.crafted || 0, skill: 'foraging', reward: 20 },
+  { id: 'hub', text: 'Step on the portal and visit the Hub', target: 1, progress: (s) => s.flags.visitedHub ? 1 : 0, skill: 'combat', reward: 20 },
+  { id: 'sell1', text: 'Sell something to the Merchant', target: 1, progress: (s) => s.stats.sold || 0, skill: 'farming', reward: 20 },
+  { id: 'wheat5', text: 'Harvest 5 Wheat on the Farm island', target: 5, progress: (s) => s.collections.wheat || 0, skill: 'farming', reward: 30 },
+  { id: 'minion1', text: 'Collect from a minion on your island', target: 1, progress: (s) => s.stats.minionCollected || 0, skill: 'mining', reward: 30 },
+  { id: 'bank1', text: 'Deposit coins in the Bank', target: 1, progress: (s) => s.stats.banked || 0, skill: 'combat', reward: 30 },
+  { id: 'skill2', text: 'Reach level 2 in any skill', target: 2, progress: (s) => Math.max(...SKILLS.map((k) => levelForXp(s.skills[k] || 0).level)), skill: 'foraging', reward: 40 },
+  { id: 'free', text: 'Free play: grow skills, gear and coins', check: () => false },
 ];
+for (const objective of OBJECTIVES) {
+  if (objective.progress) objective.check = (state) => objective.progress(state) >= objective.target;
+}
+// Completed rewards are recorded with the skill XP in the same save.
+export function awardObjectiveRewards(state) {
+  state.objectiveRewards ||= {};
+  const awarded = [];
+  for (const objective of OBJECTIVES) {
+    if (!objective.reward || state.objectiveRewards[objective.id] || !objective.check(state)) continue;
+    state.objectiveRewards[objective.id] = true;
+    state.skills[objective.skill] = gainXp(state.skills[objective.skill], objective.reward).xp;
+    awarded.push(objective.id);
+  }
+  return awarded;
+}
 export function currentObjective(state) {
   return OBJECTIVES.find((o) => !o.check(state)) || OBJECTIVES[OBJECTIVES.length - 1];
 }
@@ -995,6 +1010,7 @@ export function freshState(nowMs = Date.now()) {
     selected: 0,
     inventory: {},
     collections: {},
+    objectiveRewards: {},
     skills: { mining: 0, farming: 0, foraging: 0, combat: 0 },
     minions: {
       cobble: { kind: 'cobble', tier: 1, stored: 0, carry: 0 },
@@ -1101,6 +1117,8 @@ export function sanitizeState(raw, nowMs = Date.now()) {
       .map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), z: Math.round(b.z), id: b.id }));
   if (raw.flags && typeof raw.flags === 'object' && !Array.isArray(raw.flags)) base.flags = { visitedHub: raw.flags.visitedHub === true };
   for (const k of Object.keys(base.stats)) base.stats[k] = num(raw.stats?.[k]);
+  for (const objective of OBJECTIVES)
+    if (objective.reward && raw.objectiveRewards?.[objective.id] === true) base.objectiveRewards[objective.id] = true;
   base.lastSeen = Number.isFinite(raw.lastSeen) && raw.lastSeen >= 0 ? Math.min(nowMs, raw.lastSeen) : nowMs;
   base.createdAt = Number.isFinite(raw.createdAt) && raw.createdAt >= 0 ? raw.createdAt : nowMs;
   return base;
